@@ -31,7 +31,6 @@ const GEO_ASSET = 'seoul_places.geo.json';
 const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시간
 const LOCK_FLASH_MS = 800;
 const SNAP_HYSTERESIS_PX = 14;
-const RELAY_UNDO_PX = 30;
 const PIN_HIT_PX = 26;
 const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로
 const DECOYS = 10;
@@ -44,7 +43,7 @@ export function questionFor(rule) {
 }
 
 const TEMPLATE = `
-<div class="game" data-phase="loading" data-mode="simultaneous">
+<div class="game" data-phase="loading">
   <div class="map-stage"></div>
   <div class="hud-layer" aria-hidden="true"></div>
   <header class="hud-top" data-ui>
@@ -54,9 +53,6 @@ const TEMPLATE = `
       <span class="tm-time">--:-- 갱신</span>
       <span class="tm-sector">SECTOR: 스캔 중</span>
     </div>
-    <button class="mode-toggle" type="button" aria-label="선택 방식 바꾸기">
-      <span class="mode-opt" data-mode="simultaneous">👆 동시 터치</span><span class="mode-opt" data-mode="relay">🔄 돌아가며 찍기</span>
-    </button>
     <section class="question-banner" hidden>
       <span class="rule-badge"></span>
       <p class="question-text"></p>
@@ -65,10 +61,6 @@ const TEMPLATE = `
   </header>
   <footer class="hud-bottom">
     <p class="hint"></p>
-    <div class="relay-bar" data-ui hidden>
-      <span class="relay-count">0명 찍음</span>
-      <button class="btn btn-primary relay-confirm" type="button" disabled>결과 확인</button>
-    </div>
   </footer>
   <div class="overlay roulette-host" data-ui hidden></div>
   <div class="overlay result-host" data-ui hidden></div>
@@ -122,10 +114,6 @@ export async function mount(root, ctx) {
   /** @type {HTMLButtonElement} */
   const rerollBtn = $('.reroll-btn');
   const hint = $('.hint');
-  const relayBar = $('.relay-bar');
-  const relayCount = $('.relay-count');
-  /** @type {HTMLButtonElement} */
-  const relayConfirm = $('.relay-confirm');
   const lockFlash = $('.lock-flash');
   const tmLive = $('.tm-live');
   const tmTime = $('.tm-time');
@@ -175,7 +163,6 @@ export async function mount(root, ctx) {
   let gen = 0;
   let raf = 0;
   let lastHint = '';
-  const finePointer = typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches;
 
   /** @param {Phase} p */
   function setPhase(p) {
@@ -183,9 +170,8 @@ export async function mount(root, ctx) {
     game.dataset.phase = p;
   }
 
-  // ── 입력 ──
+  // ── 입력(Chwazi식: 손가락이 화면에 닿아 있는 동안만 플레이어) ──
   const input = attachPointerInput(game, {
-    mode: () => tracker.getMode(),
     down(key, cx, cy, pinned) {
       if (phase !== 'pick') return;
       const m = renderer.clientToMap(cx, cy);
@@ -195,7 +181,7 @@ export async function mount(root, ctx) {
       if (phase !== 'pick') return;
       const m = renderer.clientToMap(cx, cy);
       // 선택 단계가 열리기 전에 올려 둔 손가락은 움직이는 순간 등록한다.
-      if (key.startsWith('t:') && !tracker.players().some((p) => p.key === key)) tracker.down(key, m.x, m.y);
+      if (key.startsWith('t:') && !tracker.has(key)) tracker.down(key, m.x, m.y);
       else tracker.move(key, m.x, m.y);
     },
     up(key) {
@@ -209,11 +195,6 @@ export async function mount(root, ctx) {
       }
       return null;
     },
-    tap(cx, cy) {
-      if (phase !== 'pick') return;
-      const m = renderer.clientToMap(cx, cy);
-      tracker.relayTap(m.x, m.y, renderer.pxToMap(RELAY_UNDO_PX));
-    },
   });
 
   renderer.onRelayout = () => {
@@ -225,23 +206,6 @@ export async function mount(root, ctx) {
     if (phase !== 'pick' || rerollsLeft <= 0) return;
     void startRound({ rerolls: rerollsLeft - 1 });
   });
-  $('.mode-toggle').addEventListener('click', () => {
-    tracker.setMode(tracker.getMode() === 'simultaneous' ? 'relay' : 'simultaneous');
-    hud.clear();
-    renderer.setOccupancy(new Map());
-    syncModeUi();
-    renderer.relayout();
-  });
-  relayConfirm.addEventListener('click', () => {
-    if (phase === 'pick' && tracker.confirm()) void onLocked();
-  });
-
-  function syncModeUi() {
-    const relay = tracker.getMode() === 'relay';
-    game.dataset.mode = tracker.getMode();
-    relayBar.hidden = !relay || phase !== 'pick';
-    lastHint = '';
-  }
 
   // ── 라운드 흐름 ──
   /** @param {{ sector?: MapSector, rerolls?: number }} o */
@@ -261,7 +225,6 @@ export async function mount(root, ctx) {
     roulette.hide();
     renderer.clearReveal();
     banner.hidden = true;
-    relayBar.hidden = true;
     lockFlash.hidden = true;
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
     setHint('서울 주요 121곳 실시간 관측 중…');
@@ -295,14 +258,11 @@ export async function mount(root, ctx) {
 
     tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
     setPhase('pick');
-    syncModeUi();
-    if (tracker.getMode() === 'simultaneous') {
-      for (const t of input.activeTouches()) {
-        const m = renderer.clientToMap(t.x, t.y);
-        tracker.down(t.key, m.x, m.y);
-      }
+    // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
+    for (const t of input.activeTouches()) {
+      const m = renderer.clientToMap(t.x, t.y);
+      tracker.down(t.key, m.x, m.y);
     }
-    renderer.relayout(); // 릴레이 막대가 생겼을 수 있다
     startLoop();
   }
 
@@ -349,19 +309,12 @@ export async function mount(root, ctx) {
       locked,
       { top: hudTop.getBoundingClientRect().bottom + 4, bottom: hudBottom.getBoundingClientRect().top - 4 },
     );
+    // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터.
     const n = players.length;
-    const relay = tracker.getMode() === 'relay';
-    relayCount.textContent = `${n}명 찍음`;
-    relayConfirm.disabled = n < RULES.MIN_PLAYERS;
-    if (relay) {
-      setHint(n === 0 ? '한 명씩 차례로 장소를 탭하세요 · 다시 탭하면 취소' : n < RULES.MIN_PLAYERS ? '한 명 더 찍어야 승부할 수 있어요' : '다 찍었으면 [결과 확인]');
-    } else if (n === 0) {
-      setHint(finePointer ? '각자 손가락을 올리세요 · PC는 클릭으로 손가락 핀을 놓아요 (핀을 다시 클릭하면 빠짐)' : '각자 장소에 손가락을 올리고 2.5초 버티세요 (2~8명)');
-    } else if (n < RULES.MIN_PLAYERS) {
-      setHint('한 명 더! 2명 이상 올려야 시작돼요');
-    } else {
-      setHint(locked ? 'LOCKED' : `LOCKING ${Math.round(progress * 100)}% · 손을 떼지 마세요`);
-    }
+    if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
+    else if (n < RULES.MIN_PLAYERS) setHint(`${n}명 인식 · 한 명 더 올려야 시작돼요`);
+    else if (locked) setHint(`${n}명 LOCKED`);
+    else setHint(`${n}명 인식 · 손을 떼지 마세요 · LOCKING ${Math.round(progress * 100)}%`);
   }
 
   /** 안내 문구 — 비어 있어도 자리는 남긴다(높이가 바뀌면 지도 배치가 문구 밑으로 깔린다). @param {string} text */
@@ -388,7 +341,6 @@ export async function mount(root, ctx) {
       }
     }
     lockFlash.hidden = false;
-    relayBar.hidden = true;
     await sleep(LOCK_FLASH_MS);
     if (my !== gen) return;
     lockFlash.hidden = true;

@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * 멀티터치 락온 엔진 — 명세 §5.4, CLAUDE.md 7장.
+ * 멀티터치 락온 엔진 — 명세 §5.4, CLAUDE.md 7장. Chwazi식: 모두가 손가락을 올린 채 버텨야 진행된다(해석 결정 #13).
  * - createSelectionTracker: 포인터 → 플레이어 · 자석 스냅 · 락온 진행률. DOM을 모르고 지도 좌표만 쓴다(해석 결정 #7).
- * - attachPointerInput: 주입받은 요소의 터치·마우스 입력을 같은 포인터 이벤트로 정규화한다.
+ * - attachPointerInput: 주입받은 요소의 터치(와 PC 디버그용 Shift+클릭)를 같은 포인터 이벤트로 정규화한다.
  *   엔진에서 DOM에 닿는 유일한 곳이다(CLAUDE.md 4장).
  */
 import { RULES } from './rules.js';
@@ -10,7 +10,6 @@ import { RULES } from './rules.js';
 /** @typedef {import('./types.js').SnapTarget} SnapTarget */
 /** @typedef {import('./types.js').PlayerPointer} PlayerPointer */
 /** @typedef {import('./types.js').Pick} Pick */
-/** @typedef {'simultaneous' | 'relay'} SelectMode */
 /** @typedef {{ progress: number, locked: boolean, justLocked: boolean }} TickState */
 
 /**
@@ -26,13 +25,10 @@ export function createSelectionTracker(opts = {}) {
   /** @type {SnapTarget[]} */
   let targets = [];
   let hysteresis = 0;
-  /** @type {SelectMode} */
-  let mode = 'simultaneous';
   /** @type {Map<string, PlayerPointer>} */
   const pointers = new Map();
   let stableSince = now();
   let locked = false;
-  let relaySeq = 0;
 
   /** 손가락 추가·이탈·장소 변경 → 락온 게이지 리셋 */
   const changed = () => {
@@ -113,7 +109,7 @@ export function createSelectionTracker(opts = {}) {
     }
   }
 
-  /** @param {string} key */
+  /** 손가락을 떼면 그 사람은 빠진다(Chwazi식). @param {string} key */
   function up(key) {
     if (locked) return;
     if (pointers.delete(key)) changed();
@@ -131,80 +127,23 @@ export function createSelectionTracker(opts = {}) {
     setTargets(list, o = {}) {
       targets = list.map((t) => ({ id: t.id, x: t.x, y: t.y }));
       hysteresis = o.hysteresis ?? 0;
-      const byId = new Map(targets.map((t) => [t.id, t]));
+      const ids = new Set(targets.map((t) => t.id));
       for (const p of [...pointers.values()]) {
-        const t = byId.get(p.targetId);
-        if (!t) {
-          const near = nearestFree(p.x, p.y, p.key);
-          if (near) p.targetId = near.target.id;
-          else pointers.delete(p.key);
-          changed();
-        } else if (p.key.startsWith('r:')) {
-          p.x = t.x; // 릴레이 선택은 마커 위치를 따라간다
-          p.y = t.y;
-        }
-      }
-    },
-
-    /** @returns {SelectMode} */
-    getMode: () => mode,
-
-    /** 모드를 바꾸면 선택을 모두 지운다. @param {SelectMode} m */
-    setMode(m) {
-      mode = m;
-      pointers.clear();
-      locked = false;
-      changed();
-    },
-
-    /**
-     * 릴레이 모드 탭: 찍힌 장소를 다시 누르면 취소, 아니면 다음 사람이 가장 가까운 빈 장소를 찍는다.
-     * @param {number} x @param {number} y @param {number} undoRadius 지도 좌표 단위
-     * @returns {{ added?: PlayerPointer, removed?: PlayerPointer } | null}
-     */
-    relayTap(x, y, undoRadius) {
-      if (locked || mode !== 'relay') return null;
-      /** @type {SnapTarget | null} */
-      let nearest = null;
-      let nd = Infinity;
-      for (const t of targets) {
-        const d = Math.hypot(t.x - x, t.y - y);
-        if (d < nd) {
-          nd = d;
-          nearest = t;
-        }
-      }
-      const owner = nearest && nd <= undoRadius ? ownerOf(nearest.id) : null;
-      if (owner) {
-        pointers.delete(owner.key);
+        if (ids.has(p.targetId)) continue;
+        const near = nearestFree(p.x, p.y, p.key);
+        if (near) p.targetId = near.target.id;
+        else pointers.delete(p.key);
         changed();
-        return { removed: owner };
       }
-      const slot = freeSlot();
-      if (slot < 0) return null;
-      const near = nearestFree(x, y, null);
-      if (!near) return null;
-      /** @type {PlayerPointer} */
-      const p = { key: `r:${++relaySeq}`, slot, x: near.target.x, y: near.target.y, targetId: near.target.id, pinned: true };
-      pointers.set(p.key, p);
-      changed();
-      return { added: p };
-    },
-
-    /** 릴레이 [결과 확인]. 2명 이상이면 확정한다. */
-    confirm() {
-      if (locked || pointers.size < minPlayers) return false;
-      locked = true;
-      return true;
     },
 
     /**
-     * 매 프레임 호출. 동시 터치 모드에서 2명 이상이 2.5초 동안 그대로면 락온.
+     * 매 프레임 호출. 2명 이상이 손가락을 올린 채 2.5초 동안 아무 변화가 없으면 락온.
      * @returns {TickState}
      */
     tick() {
       if (locked) return { progress: 1, locked: true, justLocked: false };
-      if (mode !== 'simultaneous' || pointers.size < minPlayers) return { progress: 0, locked: false, justLocked: false };
+      if (pointers.size < minPlayers) return { progress: 0, locked: false, justLocked: false };
       const progress = Math.min(1, (now() - stableSince) / lockMs);
       if (progress < 1) return { progress, locked: false, justLocked: false };
       locked = true;
@@ -221,13 +160,14 @@ export function createSelectionTracker(opts = {}) {
       return [...pointers.values()].sort((a, b) => a.slot - b.slot).map((p) => ({ slot: p.slot, nodeId: p.targetId }));
     },
 
+    /** @param {string} key */
+    has: (key) => pointers.has(key),
     count: () => pointers.size,
     isLocked: () => locked,
 
     reset() {
       pointers.clear();
       locked = false;
-      relaySeq = 0;
       changed();
     },
   };
@@ -235,34 +175,32 @@ export function createSelectionTracker(opts = {}) {
 
 /** @typedef {ReturnType<typeof createSelectionTracker>} SelectionTracker */
 
-const TAP_SLOP_PX = 10;
+const DRAG_SLOP_PX = 10;
 /** 이 요소들 위의 터치는 건드리지 않는다 — 막으면 모바일에서 click이 생기지 않는다(CLAUDE.md 7장). */
 const UI_SELECTOR = 'button, a, input, select, textarea, label, [data-ui]';
 
 /**
  * @typedef {Object} InputHandlers
- * @property {() => SelectMode} mode
  * @property {(key: string, clientX: number, clientY: number, pinned: boolean) => void} down
  * @property {(key: string, clientX: number, clientY: number) => void} move
  * @property {(key: string) => void} up
- * @property {(clientX: number, clientY: number) => string | null} hitPin   이 위치에 있는 마우스 핀의 키
- * @property {(clientX: number, clientY: number) => void} tap              릴레이 모드의 탭·클릭
+ * @property {(clientX: number, clientY: number) => string | null} hitPin   이 위치에 있는 디버그 핀의 키
  */
 
 /**
- * 터치와 마우스를 같은 포인터 이벤트로 바꾼다.
+ * 터치를 포인터 이벤트로 바꾼다. 손가락이 화면에 닿아 있는 동안만 플레이어다(Chwazi식).
  * - 터치: Touch Events(passive:false + preventDefault), identifier로 추적, touchcancel = touchend
- * - 마우스: Pointer Events 중 pointerType 'mouse'만(터치까지 받으면 손가락이 두 번 잡힌다).
- *   동시 터치 모드에서 클릭 = 가상 손가락 핀, 핀 드래그 = 이동, 핀 다시 클릭 = 제거(해석 결정 #13).
- * - 릴레이 모드: 탭·클릭 한 번이 한 사람의 선택.
+ * - PC 디버그(명세의 Shift+클릭, 화면 안내 없음): Pointer Events 중 pointerType 'mouse'만.
+ *   Shift+클릭 = 가상 손가락 핀(떼도 남는다), 핀 드래그 = 이동, 핀을 다시 Shift+클릭 = 제거.
+ *   터치까지 Pointer Events로 받으면 손가락이 두 번 잡힌다.
  * @param {HTMLElement} el
  * @param {InputHandlers} h
  */
 export function attachPointerInput(el, h) {
-  /** 화면에 닿아 있는 손가락 @type {Map<number, { x: number, y: number, sx: number, sy: number }>} */
+  /** 화면에 닿아 있는 손가락 @type {Map<number, { x: number, y: number }>} */
   const touches = new Map();
   let pinSeq = 0;
-  /** @type {{ key: string | null, sx: number, sy: number, moved: boolean, created: boolean, relay: boolean, id: number } | null} */
+  /** @type {{ key: string, sx: number, sy: number, moved: boolean, created: boolean, id: number } | null} */
   let drag = null;
 
   /** @param {EventTarget | null} t */
@@ -273,8 +211,8 @@ export function attachPointerInput(el, h) {
     if (isUi(e.target)) return;
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
-      touches.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY });
-      if (h.mode() === 'simultaneous') h.down(`t:${t.identifier}`, t.clientX, t.clientY, false);
+      touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+      h.down(`t:${t.identifier}`, t.clientX, t.clientY, false);
     }
   }
 
@@ -283,12 +221,8 @@ export function attachPointerInput(el, h) {
     if (isUi(e.target)) return;
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
-      const s = touches.get(t.identifier);
-      if (s) {
-        s.x = t.clientX;
-        s.y = t.clientY;
-      }
-      if (h.mode() === 'simultaneous') h.move(`t:${t.identifier}`, t.clientX, t.clientY);
+      touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+      h.move(`t:${t.identifier}`, t.clientX, t.clientY);
     }
   }
 
@@ -297,32 +231,23 @@ export function attachPointerInput(el, h) {
     if (isUi(e.target)) return;
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
-      const s = touches.get(t.identifier);
       touches.delete(t.identifier);
-      if (h.mode() === 'relay') {
-        if (e.type === 'touchend' && s && Math.hypot(t.clientX - s.sx, t.clientY - s.sy) <= TAP_SLOP_PX) h.tap(t.clientX, t.clientY);
-      } else {
-        h.up(`t:${t.identifier}`);
-      }
+      h.up(`t:${t.identifier}`);
     }
   }
 
   /** @param {PointerEvent} e */
   function onPointerDown(e) {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || isUi(e.target)) return;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !e.shiftKey || isUi(e.target)) return;
     e.preventDefault();
-    const relay = h.mode() === 'relay';
-    let key = null;
+    let key = h.hitPin(e.clientX, e.clientY);
     let created = false;
-    if (!relay) {
-      key = h.hitPin(e.clientX, e.clientY);
-      if (!key) {
-        key = `m:${++pinSeq}`;
-        created = true;
-        h.down(key, e.clientX, e.clientY, true);
-      }
+    if (!key) {
+      key = `m:${++pinSeq}`;
+      created = true;
+      h.down(key, e.clientX, e.clientY, true);
     }
-    drag = { key, sx: e.clientX, sy: e.clientY, moved: false, created, relay, id: e.pointerId };
+    drag = { key, sx: e.clientX, sy: e.clientY, moved: false, created, id: e.pointerId };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -333,8 +258,8 @@ export function attachPointerInput(el, h) {
   /** @param {PointerEvent} e */
   function onPointerMove(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP_SLOP_PX) drag.moved = true;
-    if (drag.key && drag.moved) h.move(drag.key, e.clientX, e.clientY);
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > DRAG_SLOP_PX) drag.moved = true;
+    if (drag.moved) h.move(drag.key, e.clientX, e.clientY);
   }
 
   /** @param {PointerEvent} e */
@@ -342,12 +267,7 @@ export function attachPointerInput(el, h) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    if (e.type === 'pointercancel') return;
-    if (d.relay) {
-      if (!d.moved) h.tap(e.clientX, e.clientY);
-    } else if (d.key && !d.created && !d.moved) {
-      h.up(d.key); // 핀을 다시 클릭 → 뺀다
-    }
+    if (e.type !== 'pointercancel' && !d.created && !d.moved) h.up(d.key); // 핀을 다시 Shift+클릭 → 뺀다
   }
 
   /** 안드로이드 롱프레스 메뉴. @param {Event} e */

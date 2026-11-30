@@ -109,12 +109,12 @@
 /**
  * 화면 위 포인터 = 플레이어 한 명.
  * @typedef {Object} PlayerPointer
- * @property {string} key                't:<id>' 손가락 · 'm:<n>' 마우스 핀 · 'r:<n>' 릴레이 탭
+ * @property {string} key                't:<id>' 손가락 · 'm:<n>' PC 디버그 핀(Shift+클릭)
  * @property {number} slot               0~7 — 색 순서(--player-1 …)
  * @property {number} x                  지도 좌표
  * @property {number} y
  * @property {string} targetId           스냅된 장소 id
- * @property {boolean} pinned            손을 떼도 남는 포인터(마우스 핀·릴레이)
+ * @property {boolean} pinned            손을 떼도 남는 포인터(PC 디버그 핀)
  */
 
 /**

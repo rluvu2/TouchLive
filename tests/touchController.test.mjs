@@ -98,7 +98,7 @@ test('다른 사람이 차지한 장소로는 끌려가지 않는다', () => {
   assert.equal(tracker.players()[1].targetId, 'B', 'A는 t:1 것이라 B에 남는다');
 });
 
-test('마우스 핀도 같은 포인터로 취급한다', () => {
+test('PC 디버그 핀(Shift+클릭)도 같은 포인터로 취급한다', () => {
   const { tracker, clock } = setup();
   tracker.down('m:1', 0, 0, { pinned: true });
   tracker.down('t:1', 100, 0);
@@ -107,25 +107,25 @@ test('마우스 핀도 같은 포인터로 취급한다', () => {
   assert.deepEqual(tracker.picks().map((p) => p.nodeId), ['A', 'B']);
 });
 
-test('릴레이: 탭마다 한 명씩, 찍힌 곳을 다시 탭하면 취소, 2명 이상이면 결과 확인', () => {
+test('Chwazi식: 모두 손가락을 떼면 처음부터, 한 명만 남으면 진행하지 않는다', () => {
   const { tracker, clock } = setup();
-  tracker.setMode('relay');
-  assert.equal(tracker.relayTap(3, 3, 20).added.targetId, 'A');
-  assert.equal(tracker.confirm(), false, '1명으로는 확인 불가');
-  assert.equal(tracker.relayTap(98, 2, 20).added.targetId, 'B');
+  tracker.down('t:1', 0, 0);
+  tracker.down('t:2', 100, 0);
+  clock.advance(2000);
+  tracker.up('t:1');
+  tracker.up('t:2');
+  assert.equal(tracker.count(), 0);
   clock.advance(5000);
-  assert.equal(tracker.tick().locked, false, '릴레이는 자동 락온하지 않는다');
-  assert.equal(tracker.relayTap(2, 2, 20).removed.targetId, 'A');
-  assert.equal(tracker.relayTap(30, 30, 20).added.slot, 0, '빈 색을 이어받는다');
-  assert.equal(tracker.confirm(), true);
-  assert.equal(tracker.relayTap(300, 0, 20), null);
+  assert.equal(tracker.tick().progress, 0);
+  tracker.down('t:3', 0, 0);
+  clock.advance(5000);
+  assert.deepEqual(tracker.tick(), { progress: 0, locked: false, justLocked: false }, '혼자서는 락온하지 않는다');
+  assert.equal(tracker.has('t:3'), true);
 });
 
-test('모드를 바꾸거나 대상이 사라지면 정리된다', () => {
+test('대상이 사라지면 가까운 빈 장소로 옮긴다', () => {
   const { tracker } = setup();
   tracker.down('t:1', 0, 0);
   tracker.setTargets(targets.filter((t) => t.id !== 'A'));
   assert.equal(tracker.players()[0].targetId, 'B');
-  tracker.setMode('relay');
-  assert.equal(tracker.count(), 0);
 });

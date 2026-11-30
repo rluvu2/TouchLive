@@ -60,6 +60,7 @@ export class ResultView {
         const shared = (rankCount.get(e.rank) ?? 0) > 1 ? '공동 ' : '';
         const badge = e.isLast ? `${shared}꼴찌<small>당첨</small>` : e.isFirst ? `${shared}1위<small>면제</small>` : `${shared}${e.rank}위`;
         const m = e.node.meta;
+        // 조각마다 줄바꿈을 막아 "16,000~18,/000명"처럼 숫자가 쪼개지지 않게 한다.
         const sub = [
           m?.congestLevel,
           m ? `${formatCount(m.ppltnMin)}~${formatCount(m.ppltnMax)}명` : '',
@@ -67,21 +68,21 @@ export class ResultView {
           m && m.ppltnTime !== o.updatedAt ? `${formatStamp(m.ppltnTime)} 기준` : '',
         ]
           .filter(Boolean)
+          .map((part) => `<span class="nw">${esc(String(part))}</span>`)
           .join(' · ');
-        const notes = [];
-        if (o.winCondition === 'target_closest') notes.push(`타깃과 ${formatCount(e.score)}명 차이`);
-        if ((scoreCount.get(e.score) ?? 0) > 1) notes.push((rankCount.get(e.rank) ?? 0) > 1 ? '완전 동률' : '동점 → 2030 인구로 가림');
+        // 타깃과의 차이는 값 아래에 짧게, 동점 설명은 동점일 때만 아랫줄에 — 카드가 길어지지 않게.
+        const diff = o.winCondition === 'target_closest' ? `<div class="rank-diff">차이 ${formatCount(e.score)}명</div>` : '';
+        const tie = (scoreCount.get(e.score) ?? 0) > 1 ? ((rankCount.get(e.rank) ?? 0) > 1 ? '완전 동률' : '동점 → 2030 인구로 가림') : '';
+        const cls = `rank-card${e.isFirst ? ' is-first' : ''}${e.isLast ? ' is-last' : ''}${tie ? ' has-note' : ''}`;
         return `
-        <li class="rank-card${e.isFirst ? ' is-first' : ''}${e.isLast ? ' is-last' : ''}" style="--c: var(--player-${e.slot + 1})">
+        <li class="${cls}" style="--c: var(--player-${e.slot + 1})">
           <div class="rank-badge">${badge}</div>
           <div class="rank-main">
             <div class="rank-place"><span class="rank-chip">P${e.slot + 1}</span><span class="rank-name">${esc(e.node.label)}</span></div>
-            <div class="rank-sub">${esc(sub)}</div>
+            <div class="rank-sub">${sub}</div>
           </div>
-          <div class="rank-value">
-            <span class="led" data-to="${e.node.metricValue}">0</span><small>${esc(e.node.metricUnit)}</small>
-            ${notes.length ? `<div class="rank-note">${esc(notes.join(' · '))}</div>` : ''}
-          </div>
+          <div class="rank-value"><span class="led" data-to="${e.node.metricValue}">0</span><small>${esc(e.node.metricUnit)}</small>${diff}</div>
+          ${tie ? `<div class="rank-note">${esc(tie)}</div>` : ''}
           ${e.isLast ? '<span class="rank-stamp" aria-hidden="true">당첨!</span>' : ''}
         </li>`;
       })
@@ -118,6 +119,13 @@ export class ResultView {
           return;
         }
         panel.classList.add('is-done');
+        // 꼴찌(당첨) 카드가 목록 아래에 가려 있으면 보이도록 내린다 — 발표의 마지막 장면
+        const list = /** @type {HTMLElement | null} */ (panel.querySelector('.rank-list'));
+        const loser = /** @type {HTMLElement | null} */ (panel.querySelector('.rank-card.is-last'));
+        if (list && loser) {
+          const bottom = loser.offsetTop - list.offsetTop + loser.offsetHeight;
+          if (bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: bottom - list.clientHeight + 4, behavior: ms ? 'smooth' : 'auto' });
+        }
         resolve();
       };
       this.raf = requestAnimationFrame(step);

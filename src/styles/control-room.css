@@ -1001,10 +1001,10 @@ body.play {
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
-    'home tele mode'
-    'q q q';
+    'home tele'
+    'q q';
   align-items: center;
   gap: 8px;
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 8px calc(env(safe-area-inset-left) + 10px);
@@ -1017,10 +1017,6 @@ body.play {
 
 .telemetry {
   grid-area: tele;
-}
-
-.mode-toggle {
-  grid-area: mode;
 }
 
 .question-banner {
@@ -1085,31 +1081,6 @@ body.play {
   white-space: nowrap;
 }
 
-.mode-toggle {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  background: var(--panel);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.mode-opt {
-  padding: 8px 9px;
-  border-radius: 9px;
-  color: var(--text-faint);
-  white-space: nowrap;
-}
-
-.game[data-mode='simultaneous'] .mode-opt[data-mode='simultaneous'],
-.game[data-mode='relay'] .mode-opt[data-mode='relay'] {
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--text);
-}
-
 .question-banner {
   display: flex;
   align-items: center;
@@ -1150,20 +1121,8 @@ body.play {
   cursor: pointer;
 }
 
-/* 좁은 화면: 1줄 [홈][모드] / 2줄 텔레메트리 / 3줄 질문 */
+/* 좁은 화면: [홈][텔레메트리 두 줄] / [질문] */
 @media (max-width: 640px) {
-  .hud-top {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'home mode'
-      'tele tele'
-      'q q';
-  }
-
-  .mode-toggle {
-    justify-self: end;
-  }
-
   /* 텔레메트리: SECTOR는 늘 둘째 줄 */
   .telemetry .tm-sector {
     flex-basis: 100%;
@@ -1235,16 +1194,6 @@ body.play {
   display: none;
 }
 
-/* 릴레이 모드에는 올려 둔 손가락이 없다 — 조준선을 작게, 파동·게이지는 숨긴다 */
-.game[data-mode='relay'] .reticle-scale {
-  transform: scale(0.62);
-}
-
-.game[data-mode='relay'] .reticle-pulse,
-.game[data-mode='relay'] .reticle-gauge {
-  display: none;
-}
-
 /* ── 하단 HUD ── */
 .hud-bottom {
   position: fixed;
@@ -1275,18 +1224,6 @@ body.play {
 
 .game[data-phase='pick'] .hint {
   color: var(--text);
-}
-
-.relay-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  pointer-events: auto;
-}
-
-.relay-count {
-  font: 800 14px var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ── 룰렛 ── */
@@ -1421,7 +1358,7 @@ body.play {
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(62vh, 680px);
+  max-height: min(66vh, 680px);
   overflow: hidden;
   padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
   border-radius: 20px 20px 0 0;
@@ -1508,12 +1445,14 @@ body.play {
   overscroll-behavior: contain;
 }
 
+/* [순위][장소·부가 정보][값] / 메모(타깃 차이·동점)는 아랫줄 — 메모가 가운데 칸을 밀어내지 않게 */
 .rank-card {
   position: relative;
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto;
+  grid-template-areas: 'badge main value';
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   padding: 10px 12px 10px 10px;
   border-radius: 14px;
   border: 1px solid var(--line);
@@ -1521,9 +1460,25 @@ body.play {
   background: rgba(255, 255, 255, 0.03);
 }
 
+.rank-card.has-note {
+  grid-template-areas:
+    'badge main value'
+    'badge note note';
+}
+
 .rank-badge {
+  grid-area: badge;
   font: 900 15px / 1.15 var(--font-mono);
   text-align: center;
+}
+
+.rank-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.nw {
+  white-space: nowrap;
 }
 
 .rank-badge small {
@@ -1580,7 +1535,9 @@ body.play {
 }
 
 .rank-value {
+  grid-area: value;
   text-align: right;
+  white-space: nowrap;
 }
 
 .led {
@@ -1597,8 +1554,15 @@ body.play {
 }
 
 .rank-note {
+  grid-area: note;
   color: var(--amber);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rank-diff {
+  color: var(--amber);
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1702,10 +1666,6 @@ body.play {
     min-width: 0;
   }
 
-  .mode-opt {
-    padding: 6px 8px;
-  }
-
   .question-banner {
     padding: 5px 8px 5px 10px;
   }
@@ -1718,11 +1678,7 @@ body.play {
     min-height: 32px;
   }
 
-  /* 안내 문구와 릴레이 바를 한 줄로 — 지도 높이를 지킨다 */
   .hud-bottom {
-    flex-direction: row;
-    justify-content: center;
-    gap: 10px;
     padding-top: 6px;
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
   }
@@ -1731,10 +1687,6 @@ body.play {
     min-width: 0;
     padding: 5px 12px;
     font-size: 12px;
-  }
-
-  .relay-bar .btn {
-    min-height: 38px;
   }
 
   .result-panel {
