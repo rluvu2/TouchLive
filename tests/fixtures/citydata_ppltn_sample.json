@@ -1,0 +1,105 @@
+{
+  "SeoulRtd.citydata_ppltn": [
+    {
+      "AREA_NM": "광화문·덕수궁",
+      "AREA_CD": "POI009",
+      "AREA_CONGEST_LVL": "보통",
+      "AREA_CONGEST_MSG": "사람이 몰려있을 수 있지만 크게 붐비지는 않아요. 도보 이동에 큰 제약이 없어요.",
+      "AREA_PPLTN_MIN": "46000",
+      "AREA_PPLTN_MAX": "48000",
+      "MALE_PPLTN_RATE": "52.2",
+      "FEMALE_PPLTN_RATE": "47.8",
+      "PPLTN_RATE_0": "0.2",
+      "PPLTN_RATE_10": "2.1",
+      "PPLTN_RATE_20": "15.3",
+      "PPLTN_RATE_30": "24.6",
+      "PPLTN_RATE_40": "26.5",
+      "PPLTN_RATE_50": "20.6",
+      "PPLTN_RATE_60": "7.2",
+      "PPLTN_RATE_70": "3.4",
+      "RESNT_PPLTN_RATE": "50.0",
+      "NON_RESNT_PPLTN_RATE": "50.0",
+      "REPLACE_YN": "N",
+      "PPLTN_TIME": "2026-11-30 16:25",
+      "FCST_YN": "Y",
+      "FCST_PPLTN": [
+        {
+          "FCST_TIME": "2026-11-30 17:00",
+          "FCST_CONGEST_LVL": "약간 붐빔",
+          "FCST_PPLTN_MIN": "44000",
+          "FCST_PPLTN_MAX": "46000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 18:00",
+          "FCST_CONGEST_LVL": "약간 붐빔",
+          "FCST_PPLTN_MIN": "42000",
+          "FCST_PPLTN_MAX": "44000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 19:00",
+          "FCST_CONGEST_LVL": "보통",
+          "FCST_PPLTN_MIN": "32000",
+          "FCST_PPLTN_MAX": "34000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 20:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "22000",
+          "FCST_PPLTN_MAX": "24000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 21:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "16000",
+          "FCST_PPLTN_MAX": "18000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 22:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "10000",
+          "FCST_PPLTN_MAX": "12000"
+        },
+        {
+          "FCST_TIME": "2026-11-30 23:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "7000",
+          "FCST_PPLTN_MAX": "7500"
+        },
+        {
+          "FCST_TIME": "2026-12-01 00:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "4500",
+          "FCST_PPLTN_MAX": "5000"
+        },
+        {
+          "FCST_TIME": "2026-12-01 01:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "3500",
+          "FCST_PPLTN_MAX": "4000"
+        },
+        {
+          "FCST_TIME": "2026-12-01 02:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "3000",
+          "FCST_PPLTN_MAX": "3500"
+        },
+        {
+          "FCST_TIME": "2026-12-01 03:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "3000",
+          "FCST_PPLTN_MAX": "3500"
+        },
+        {
+          "FCST_TIME": "2026-12-01 04:00",
+          "FCST_CONGEST_LVL": "여유",
+          "FCST_PPLTN_MIN": "3000",
+          "FCST_PPLTN_MAX": "3500"
+        }
+      ]
+    }
+  ],
+  "RESULT": {
+    "RESULT.CODE": "INFO-000",
+    "RESULT.MESSAGE": "정상 처리되었습니다."
+  }
+}

@@ -1,0 +1,137 @@
+// @ts-check
+/**
+ * 결과 발표(명세 §5.6) — LED 카운트업 · 순위 카드(1위 면제 ~ 꼴찌 당첨) · 버튼 3종.
+ * 순위는 scoringEngine이 정했다. 여기서는 보여 주고 왜 그렇게 됐는지 설명만 한다.
+ */
+import { WIN_LABELS } from '../engine/rules.js';
+import { formatCount, formatStamp } from './format.js';
+
+/** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
+/** @typedef {import('../engine/types.js').WinConditionType} WinConditionType */
+
+const COUNT_UP_MS = 1300;
+
+/** @param {number} t */
+const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+
+/** @param {string} s */
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export class ResultView {
+  /**
+   * @param {HTMLElement} host
+   * @param {{ onNext: () => void, onRetry: () => void, homeHref: string }} actions
+   */
+  constructor(host, actions) {
+    this.host = host;
+    this.actions = actions;
+    this.raf = 0;
+    host.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
+      if (!(btn instanceof HTMLButtonElement)) return;
+      if (btn.dataset.act === 'next') this.actions.onNext();
+      if (btn.dataset.act === 'retry') this.actions.onRetry();
+    });
+  }
+
+  /**
+   * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, targetValue?: number, sample: boolean, updatedAt?: string }} o
+   *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보이고, 장소별 시각이 이와 다를 때만 카드에 적는다
+   * @returns {Promise<void>} 카운트업이 끝나면
+   */
+  show(o) {
+    cancelAnimationFrame(this.raf);
+    const rankCount = new Map();
+    for (const e of o.ranked) rankCount.set(e.rank, (rankCount.get(e.rank) ?? 0) + 1);
+    const scoreCount = new Map();
+    for (const e of o.ranked) scoreCount.set(e.score, (scoreCount.get(e.score) ?? 0) + 1);
+    const hasLoser = o.ranked.some((e) => e.isLast);
+    const target = o.targetValue ?? 0;
+
+    const title =
+      o.winCondition === 'highest'
+        ? '실시간 인구가 가장 많은 곳이 1위'
+        : o.winCondition === 'lowest'
+          ? '실시간 인구가 가장 적은 곳이 1위'
+          : `${formatCount(target)}명에 가장 가까운 곳이 1위`;
+
+    const cards = o.ranked
+      .map((e) => {
+        const shared = (rankCount.get(e.rank) ?? 0) > 1 ? '공동 ' : '';
+        const badge = e.isLast ? `${shared}꼴찌<small>당첨</small>` : e.isFirst ? `${shared}1위<small>면제</small>` : `${shared}${e.rank}위`;
+        const m = e.node.meta;
+        const sub = [
+          m?.congestLevel,
+          m ? `${formatCount(m.ppltnMin)}~${formatCount(m.ppltnMax)}명` : '',
+          m?.rate2030 != null ? `2030 ${m.rate2030}%` : '',
+          m && m.ppltnTime !== o.updatedAt ? `${formatStamp(m.ppltnTime)} 기준` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const notes = [];
+        if (o.winCondition === 'target_closest') notes.push(`타깃과 ${formatCount(e.score)}명 차이`);
+        if ((scoreCount.get(e.score) ?? 0) > 1) notes.push((rankCount.get(e.rank) ?? 0) > 1 ? '완전 동률' : '동점 → 2030 인구로 가림');
+        return `
+        <li class="rank-card${e.isFirst ? ' is-first' : ''}${e.isLast ? ' is-last' : ''}" style="--c: var(--player-${e.slot + 1})">
+          <div class="rank-badge">${badge}</div>
+          <div class="rank-main">
+            <div class="rank-place"><span class="rank-chip">P${e.slot + 1}</span><span class="rank-name">${esc(e.node.label)}</span></div>
+            <div class="rank-sub">${esc(sub)}</div>
+          </div>
+          <div class="rank-value">
+            <span class="led" data-to="${e.node.metricValue}">0</span><small>${esc(e.node.metricUnit)}</small>
+            ${notes.length ? `<div class="rank-note">${esc(notes.join(' · '))}</div>` : ''}
+          </div>
+          ${e.isLast ? '<span class="rank-stamp" aria-hidden="true">당첨!</span>' : ''}
+        </li>`;
+      })
+      .join('');
+
+    this.host.hidden = false;
+    this.host.innerHTML = `
+      <section class="result-panel" aria-label="결과 발표">
+        <header class="result-head">
+          <p class="result-kicker"><span class="rule-badge">${WIN_LABELS[o.winCondition]}</span> RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
+          <h2 class="result-title">${esc(hasLoser ? title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>
+          <p class="result-note">값은 인구 구간의 중앙값이에요. 같으면 2030 인구(추정)로 가립니다.</p>
+          ${o.sample ? '<p class="result-sample">샘플 데이터(실제 값 아님)</p>' : ''}
+        </header>
+        <ol class="rank-list">${cards}</ol>
+        <div class="result-actions">
+          <button class="btn btn-primary" type="button" data-act="next">🎲 다음 판 (새 구역 &amp; 새 룰)</button>
+          <button class="btn" type="button" data-act="retry">🔁 같은 구역 재도전</button>
+          <a class="btn btn-ghost" href="${esc(this.actions.homeHref)}">🏠 메인 허브</a>
+        </div>
+      </section>`;
+
+    const panel = /** @type {HTMLElement} */ (this.host.querySelector('.result-panel'));
+    const leds = /** @type {HTMLElement[]} */ ([...this.host.querySelectorAll('.led')]);
+    const ms = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : COUNT_UP_MS;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      /** @param {number} now */
+      const step = (now) => {
+        const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+        for (const el of leds) el.textContent = formatCount(Number(el.dataset.to) * easeOutCubic(k));
+        if (k < 1) {
+          this.raf = requestAnimationFrame(step);
+          return;
+        }
+        panel.classList.add('is-done');
+        resolve();
+      };
+      this.raf = requestAnimationFrame(step);
+    });
+  }
+
+  /** @returns {HTMLElement | null} */
+  panel() {
+    return this.host.hidden ? null : this.host.querySelector('.result-panel');
+  }
+
+  hide() {
+    cancelAnimationFrame(this.raf);
+    this.host.hidden = true;
+    this.host.replaceChildren();
+  }
+}

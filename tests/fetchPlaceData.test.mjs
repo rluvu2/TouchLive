@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { buildOutputs, kstNowStamp, kstToIso, makeSampleNodes, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
+
+// 실제 응답(공개 sample 키, 광화문·덕수궁)
+const fixture = readFileSync(new URL('./fixtures/citydata_ppltn_sample.json', import.meta.url), 'utf8');
+const geo = JSON.parse(readFileSync(new URL('../public/assets/seoul_places.geo.json', import.meta.url), 'utf8'));
+const places = geo.places.map(({ id, name, category, x, y }) => ({ id, name, category, x, y }));
+const placeIds = new Set(places.map((p) => p.id));
+const gwanghwamun = places.find((p) => p.id === 'POI009');
+
+test('정상 응답을 SpotNode로 정규화한다', () => {
+  const { row, code } = parseResponse(fixture);
+  assert.equal(code, 'INFO-000');
+  const node = normalizeRow(gwanghwamun, row);
+  const min = Number(row.AREA_PPLTN_MIN);
+  const max = Number(row.AREA_PPLTN_MAX);
+  assert.equal(node.metricValue, (min + max) / 2);
+  assert.equal(node.metricUnit, '명');
+  assert.equal(node.meta.rate2030, Math.round((Number(row.PPLTN_RATE_20) + Number(row.PPLTN_RATE_30)) * 10) / 10);
+  assert.equal(node.tieBreakerValue, Math.round(((node.metricValue * node.meta.rate2030) / 100) * 10) / 10);
+  assert.match(node.meta.ppltnTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+09:00$/);
+  assert.deepEqual([node.svgX, node.svgY], [gwanghwamun.x, gwanghwamun.y]);
+});
+
+test('샘플 키 함정: 강남역을 요청했는데 광화문·덕수궁이 오면 거부한다', () => {
+  const { row } = parseResponse(fixture);
+  const gangnam = places.find((p) => p.name === '강남역');
+  assert.throws(() => normalizeRow(gangnam, row), /요청과 다른 장소/);
+});
+
+test('잘못된 키는 JSON 요청에도 XML로 온다 — 코드와 메시지를 읽는다', () => {
+  const xml = '<RESULT><CODE>INFO-100</CODE><MESSAGE><![CDATA[인증키가 유효하지 않습니다.\n인증키가 없는 경우, 열린 데이터 광장 홈페이지에서 인증키를 신청하십시오.]]></MESSAGE></RESULT>';
+  assert.deepEqual(parseResponse(xml), { row: null, code: 'INFO-100', message: '인증키가 유효하지 않습니다.' });
+});
+
+test('이상한 값은 거부한다', () => {
+  const { row } = parseResponse(fixture);
+  assert.throws(() => normalizeRow(gwanghwamun, { ...row, AREA_PPLTN_MIN: '50000', AREA_PPLTN_MAX: '100' }), /인구 구간/);
+  assert.throws(() => normalizeRow(gwanghwamun, { ...row, AREA_PPLTN_MAX: '' }), /인구 구간/);
+  assert.throws(() => normalizeRow(gwanghwamun, { ...row, PPLTN_TIME: '15시 55분' }), /기준 시각/);
+  const noRate = normalizeRow(gwanghwamun, { ...row, PPLTN_RATE_20: '-' });
+  assert.equal(noRate.tieBreakerValue, undefined);
+  assert.equal(noRate.meta.rate2030, null);
+});
+
+test('KST 시각 변환', () => {
+  assert.equal(kstToIso('2026-11-30 15:55'), '2026-11-30T15:55:00+09:00');
+  assert.equal(kstToIso('2026-11-30 15:55:30'), '2026-11-30T15:55:30+09:00');
+  assert.equal(kstToIso('15:55'), null);
+  assert.equal(kstNowStamp(new Date('2026-11-30T06:58:00Z')), '2026-11-30 15:55');
+});
+
+test('샘플은 매번 같은 값이고 검증을 통과한다', () => {
+  const a = makeSampleNodes(places, '2026-11-30 15:55');
+  assert.deepEqual(a, makeSampleNodes(places, '2026-11-30 15:55'));
+  const out = buildOutputs(a, 'sample', places.length);
+  assert.deepEqual(validateOutputs(out, placeIds), []);
+  assert.equal(out.meta.activeCount, 121);
+  assert.equal(Object.values(out.meta.levelCounts).reduce((s, n) => s + n, 0), 121);
+});
+
+test('유효 장소가 90% 미만이거나 목록 밖 장소가 있으면 검증 실패', () => {
+  const nodes = makeSampleNodes(places, '2026-11-30 15:55');
+  assert.match(validateOutputs(buildOutputs(nodes.slice(0, 100), 'live', 121), placeIds).join(), /유효한 장소가 100곳뿐/);
+  const stranger = [...nodes, { ...nodes[0], id: 'POI999' }];
+  assert.match(validateOutputs(buildOutputs(stranger, 'live', 121), placeIds).join(), /POI999: 목록에 없는 장소/);
+});

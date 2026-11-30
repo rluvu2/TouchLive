@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0F19">
+  <meta name="description" content="스마트폰 한 대에 다 같이 손가락을 올리고, 서울의 실시간 공공데이터로 꼴찌를 가리는 파티 내기 게임">
+  <title>TOUCH LIVE · 터치! 실시간 내기</title>
+  <link rel="icon" href="./public/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./src/styles/control-room.css">
+  <script type="module" src="./src/pages/hub.js"></script>
+</head>
+<body class="hub">
+  <header class="hub-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1 class="brand-title">TOUCH LIVE</h1>
+        <p class="brand-sub">터치! 실시간 내기 — 결과는 앱이 아니라 서울의 실시간 데이터가 정한다</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="ticker" aria-label="실시간 데이터 상태">
+    <div class="ticker-status" id="ticker-status" data-state="standby"><span class="dot" aria-hidden="true"></span><span id="ticker-label">STANDBY</span></div>
+    <div class="ticker-track"><div class="ticker-text" id="ticker-text"><span>데이터 수신 대기 중…</span></div></div>
+  </section>
+
+  <main class="hub-main">
+    <section class="deck" aria-labelledby="deck-play">
+      <h2 class="deck-title" id="deck-play"><span class="tag tag-live">PLAY NOW</span></h2>
+      <a class="card card-play" href="./play.html?game=hotspot">
+        <span class="card-radar" aria-hidden="true"><i style="left:30%;top:38%"></i><i style="left:62%;top:24%"></i><i style="left:54%;top:66%"></i></span>
+        <p class="card-kicker">CH.01 · 실시간 인구</p>
+        <h3 class="card-title">서울 핫플 실시간 인구 내기</h3>
+        <p class="card-desc">서울 주요 121곳 가운데 한 구역을 확대! 지금 사람이 가장 많은 곳, 가장 한산한 곳, 딱 그 숫자에 가까운 곳을 손가락으로 찍으세요. 꼴찌가 당첨입니다.</p>
+        <ul class="card-meta">
+          <li>👥 2~8명</li>
+          <li>📱 폰 한 대</li>
+          <li>📡 서울시 실시간 도시데이터</li>
+        </ul>
+        <span class="card-cta">▶ PLAY NOW</span>
+      </a>
+    </section>
+
+    <section class="deck" aria-labelledby="deck-soon">
+      <h2 class="deck-title" id="deck-soon"><span class="tag tag-soon">COMING SOON</span> Phase 2</h2>
+      <div class="card-grid">
+        <button class="card card-soon" type="button" data-soon="지하철 실시간 인구 내기">
+          <p class="card-kicker">🚇 SUBWAY</p>
+          <h3 class="card-title">지하철 실시간 인구 내기</h3>
+          <p class="card-desc">노선도를 확대해 역 혼잡도로 승부</p>
+        </button>
+        <button class="card card-soon" type="button" data-soon="CCTV 동체시력">
+          <p class="card-kicker">📹 CCTV</p>
+          <h3 class="card-title">CCTV 동체시력</h3>
+          <p class="card-desc">3초 보고 지나간 차는 몇 대?</p>
+        </button>
+        <button class="card card-soon" type="button" data-soon="따릉이 눈치게임">
+          <p class="card-kicker">🚲 BIKE</p>
+          <h3 class="card-title">따릉이 눈치게임</h3>
+          <p class="card-desc">텅 빈 대여소 vs 넘치는 대여소</p>
+        </button>
+        <button class="card card-soon" type="button" data-soon="주유소 최저가 스나이퍼">
+          <p class="card-kicker">⛽ GAS</p>
+          <h3 class="card-title">주유소 최저가 스나이퍼</h3>
+          <p class="card-desc">자치구별 기름값 블랙잭</p>
+        </button>
+        <button class="card card-soon" type="button" data-soon="극한의 기상청">
+          <p class="card-kicker">🌡 WEATHER</p>
+          <h3 class="card-title">극한의 기상청</h3>
+          <p class="card-desc">기온·바람·미세먼지로 한판</p>
+        </button>
+      </div>
+    </section>
+
+    <section class="deck" aria-labelledby="deck-labs">
+      <h2 class="deck-title" id="deck-labs"><span class="tag tag-labs">PHASE 3 LABS</span></h2>
+      <button class="card card-labs" type="button" data-soon="AI 커스텀 내기 생성기" data-phase="3">
+        <p class="card-kicker">🤖 LABS</p>
+        <h3 class="card-title">AI 커스텀 내기 생성기</h3>
+        <p class="card-desc">말로 룰을 만들면, 검증된 실시간 공공데이터로 즉석 게임이 열립니다.</p>
+      </button>
+    </section>
+
+    <section class="howto" aria-labelledby="howto-title">
+      <h2 id="howto-title">이렇게 놀아요</h2>
+      <ol>
+        <li>폰을 테이블 가운데에 두고 <b>PLAY NOW</b>.</li>
+        <li>룰렛이 구역(장소 8~20곳)과 룰(MAX · MIN · BLACKJACK)을 뽑습니다.</li>
+        <li>각자 장소에 손가락을 올리고 2.5초 버티면 <b>LOCKED</b>. 화면 어디를 눌러도 가장 가까운 빈 장소에 붙어요.</li>
+        <li>서울시 실시간 데이터로 순위 공개 — 1위는 면제, 꼴찌가 당첨!</li>
+      </ol>
+      <p class="tip">손가락이 많거나(아이폰은 5개 안팎까지 인식) 간섭이 생기면 오른쪽 위 🔄 돌아가며 찍기. PC에서는 클릭으로 손가락 핀을 놓습니다.</p>
+    </section>
+  </main>
+
+  <footer class="hub-footer">
+    <p>본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다.</p>
+    <p class="fine">지도·장소: 서울열린데이터광장 「서울시 실시간 도시데이터」 주요 121장소 목록·영역</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

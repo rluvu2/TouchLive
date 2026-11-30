@@ -1,0 +1,46 @@
+# 서울시 실시간 인구(주요 121장소) 수집 — CLAUDE.md 9장
+# - 15분마다 + 수동 실행. Actions 크론은 늦거나 빠질 수 있다(UI는 updatedAt을 보여 준다).
+# - Repository Secret SEOUL_API_KEY가 없으면 스크립트가 경고만 하고 기존 JSON을 그대로 둔다.
+# - 검증에 실패하면 스크립트가 실패로 끝나고 커밋하지 않는다(직전 정상 데이터 유지).
+name: update-places
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-places
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 실시간 인구 수집
+        env:
+          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+        run: node scripts/fetch_place_data.mjs
+
+      - name: 바뀐 경우에만 커밋
+        run: |
+          if git diff --quiet -- public/data; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data
+          git commit -m "data: 서울시 실시간 인구 갱신"
+          git pull --rebase
+          git push
