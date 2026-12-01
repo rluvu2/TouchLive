@@ -73,7 +73,7 @@ test('예약 실행은 새 15분 구간(0·15·30·45분) 데이터가 나왔을
   assert.equal(needsRefresh(at('07:00'), at('07:00')), false);
   assert.equal(needsRefresh(at('07:00'), at('07:10')), false); // 같은 07:00 구간
   assert.equal(needsRefresh(at('07:00'), at('07:15')), true);
-  assert.equal(needsRefresh(at('07:10'), at('07:15')), true); // 늦게 받은 07:10도 다음은 07:15 구간에서 — 다시 15분 단위로
+  assert.equal(needsRefresh(at('07:10'), at('07:15')), true); // 07:10이 저장돼 있어도 07:15 구간이 되면 받는다
   assert.equal(needsRefresh(at('07:15'), at('07:25')), false);
   assert.equal(needsRefresh(at('07:45'), at('08:00')), true);
   assert.equal(needsRefresh(at('07:30'), at('07:20')), false); // 원천이 더 오래됐으면 받지 않는다
