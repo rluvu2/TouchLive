@@ -67,6 +67,15 @@ const server = createServer(async (req, res) => {
   try {
     let info = await stat(file);
     if (info.isDirectory()) {
+      // GitHub Pages처럼 슬래시 없는 폴더 주소는 슬래시를 붙여 보낸다(페이지 기준 상대경로가 맞게).
+      // Location은 정규화한 같은 사이트 경로로만 만든다('//host' 같은 오픈 리다이렉트 방지).
+      if (!pathname.endsWith('/')) {
+        const raw = req.url ?? '/';
+        const q = raw.indexOf('?');
+        const segs = pathname.split(/[\\/]+/).filter(Boolean).map(encodeURIComponent);
+        res.writeHead(301, { Location: `/${segs.join('/')}/${q < 0 ? '' : raw.slice(q)}`, 'Cache-Control': 'no-store' });
+        return res.end();
+      }
       file = join(file, 'index.html');
       info = await stat(file);
     }
