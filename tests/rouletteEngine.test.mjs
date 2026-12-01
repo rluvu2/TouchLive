@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { RULES } from '../src/engine/rules.js';
 import { activeNodes, createSeededRandom, drawRule, drawSector, drawTarget, frameByCount, niceRound, sectorMembers } from '../src/engine/rouletteEngine.js';
 
-const live = JSON.parse(readFileSync(new URL('../public/data/places_live.json', import.meta.url), 'utf8'));
+// 실데이터 표본(2026-12-01 11:10) — 실시간 데이터는 커밋하지 않는다(해석 결정 #18)
+const live = JSON.parse(readFileSync(new URL('./fixtures/places_live.json', import.meta.url), 'utf8'));
 const nodes = live.nodes;
 /** @param {{ x: number, y: number, w: number, h: number }} b @param {{ svgX: number, svgY: number }} n */
 const EPS = 1e-6;

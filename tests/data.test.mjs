@@ -1,4 +1,5 @@
-// 커밋된 데이터 파일 점검 — 크론이 만든 결과가 계약(CLAUDE.md 5장)을 지키는지 본다.
+// 데이터 계약 점검 — 실데이터 표본(tests/fixtures, 2026-12-01 11:10 기준)이 계약(CLAUDE.md 5장)을 지키고 지오 자산과 맞는지 본다.
+// 실시간 데이터(public/data)는 커밋하지 않는다(해석 결정 #18). 지오 자산이나 정규화가 바뀌면 실데이터를 받아 표본을 다시 복사한다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -6,8 +7,8 @@ import { validateOutputs } from '../scripts/fetch_place_data.mjs';
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const geo = read('../public/assets/seoul_places.geo.json');
-const data = read('../public/data/places_live.json');
-const meta = read('../public/data/meta.json');
+const data = read('./fixtures/places_live.json');
+const meta = read('./fixtures/meta.json');
 
 test('지오 자산: 121곳, 고유 id, 대표점이 지도 범위 안, path가 있다', () => {
   assert.equal(geo.places.length, 121);
@@ -20,7 +21,7 @@ test('지오 자산: 121곳, 고유 id, 대표점이 지도 범위 안, path가 
   }
 });
 
-test('실시간 데이터가 검증을 통과하고 좌표가 지오 자산과 같다', () => {
+test('실데이터 표본이 검증을 통과하고 좌표가 지오 자산과 같다', () => {
   const ids = new Set(geo.places.map((p) => p.id));
   assert.deepEqual(validateOutputs({ data, meta }, ids), []);
   const byId = new Map(geo.places.map((p) => [p.id, p]));
