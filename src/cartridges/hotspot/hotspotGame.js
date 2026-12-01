@@ -239,10 +239,6 @@ export async function mount(root, ctx) {
     const my = ++gen;
     stopLoop();
     rerollsLeft = o.rerolls ?? RULES.REROLLS_PER_ROUND;
-    const sector = o.sector ?? drawSector(nodes, { random });
-    const members = sectorMembers(sector, nodes);
-    const rule = drawRule(members, { random });
-    round = { sector, members, rule, cartridge: buildRound(data, sector, rule, questionFor) };
 
     setPhase('overview');
     tracker.reset();
@@ -258,15 +254,26 @@ export async function mount(root, ctx) {
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
     setHint('구역과 룰을 뽑는 중…');
     renderer.showOverview();
+
+    // 확대했을 때 화면에 N곳이 들어오도록 — 화면 비율과, 보통 크기 마커를 겹치지 않게 놓을 수 있는 수에 맞춘다(해석 결정 #11)
+    const planned =
+      o.sector ??
+      drawSector(nodes, {
+        random,
+        aspect: renderer.safeAspect(),
+        max: Math.max(RULES.SECTOR_MIN_PLACES, Math.min(RULES.SECTOR_MAX_PLACES, renderer.markerCapacity())),
+      });
+    const rule = drawRule(sectorMembers(planned, nodes), { random });
+    round = { sector: planned, members: sectorMembers(planned, nodes), rule, cartridge: buildRound(data, planned, rule, questionFor) };
+
     await sleep(RULES.OVERVIEW_MS);
     if (my !== gen) return;
 
     setPhase('roulette');
     await roulette.spin({
-      zone: sector.sectorName,
-      count: members.length,
+      zone: planned.sectorName,
       rule: WIN_LABELS[rule.winCondition],
-      decoys: decoyZones(sector),
+      decoys: decoyZones(planned),
       durationMs: RULES.ROULETTE_MS,
     });
     if (my !== gen) return;
@@ -277,11 +284,14 @@ export async function mount(root, ctx) {
     ruleBadge.textContent = WIN_LABELS[rule.winCondition];
     questionText.textContent = round.cartridge.question;
     rerollBtn.hidden = rerollsLeft <= 0;
-    tmSector.textContent = `SECTOR: ${sector.sectorName} (${members.length}곳)`;
     setPhase('zoom');
     setHint('');
-    await renderer.zoomToSector(sector, members);
+    // 멤버는 줌하는 순간 확정한다 — 확대한 화면에 보이는 장소 전부(질문 줄 수로 HUD 높이가 달라져도 맞게)
+    const members = await renderer.zoomToSector(planned, activeNodes(nodes), { minCount: RULES.SECTOR_MIN_PLACES });
     if (my !== gen) return;
+    const sector = { ...planned, sectorId: planned.sectorId.replace(/_\d+$/, `_${members.length}`), stationIds: members.map((n) => n.id) };
+    round = { sector, members, rule, cartridge: buildRound(data, sector, rule, questionFor) };
+    tmSector.textContent = `SECTOR: ${sector.sectorName} (${members.length}곳)`;
 
     tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
     setPhase('pick');
@@ -296,10 +306,7 @@ export async function mount(root, ctx) {
   /** 슬롯에서 스쳐 지나갈 가짜 구역 이름 @param {MapSector} sector */
   function decoyZones(sector) {
     const pool = nodes.filter((n) => n.id !== sector.stationIds[0]);
-    return Array.from({ length: DECOYS }, () => {
-      const n = pool[Math.floor(random() * pool.length)];
-      return `${n.label} 일대 · ${RULES.SECTOR_MIN_PLACES + Math.floor(random() * (RULES.SECTOR_MAX_PLACES - RULES.SECTOR_MIN_PLACES + 1))}곳`;
-    });
+    return Array.from({ length: DECOYS }, () => `${pool[Math.floor(random() * pool.length)].label} 일대`);
   }
 
   function startLoop() {

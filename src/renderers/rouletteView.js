@@ -14,7 +14,8 @@ export class RouletteView {
   }
 
   /**
-   * @param {{ zone: string, count: number, rule: string, decoys: string[], durationMs: number }} o
+   * @param {{ zone: string, count?: number, rule: string, decoys: string[], durationMs: number }} o
+   *   count를 주면 구역 이름 뒤에 "· N곳"을 붙인다(장소 수는 줌할 때 확정되므로 보통 생략한다)
    * @returns {Promise<void>} 릴이 멈추면
    */
   spin(o) {
@@ -32,7 +33,7 @@ export class RouletteView {
       </div>`;
     const [zoneStrip, ruleStrip] = /** @type {HTMLElement[]} */ ([...this.host.querySelectorAll('.reel-strip')]);
     const caption = /** @type {HTMLElement} */ (this.host.querySelector('.roulette-caption'));
-    const finalZone = `${o.zone} · ${o.count}곳`;
+    const finalZone = o.count === undefined ? o.zone : `${o.zone} · ${o.count}곳`;
     const zoneItems = [...o.decoys, finalZone];
     const ruleItems = [...Array.from({ length: 12 }, (_, i) => RULE_CYCLE[i % RULE_CYCLE.length]), o.rule];
     fill(zoneStrip, zoneItems);

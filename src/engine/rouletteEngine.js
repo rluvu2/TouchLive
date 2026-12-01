@@ -15,6 +15,10 @@ import { RULES, WIN_CONDITIONS } from './rules.js';
 const FRAME_PAD_RATIO = 0.12;
 const FRAME_MIN_PAD_M = 250;
 const FRAME_MIN_SIZE_M = 1200;
+// 구역 확대(해석 결정 #11)
+const DEFAULT_ASPECT = 2; // 화면 비율(가로/세로)을 모를 때 — 플레이 화면은 늘 가로다
+const MIN_HALF_WIDTH_M = 300; // 이보다 좁게 확대하지 않는다
+const EDGE_ROOM_RATIO = 1.12; // 마지막 장소가 화면 끝에 붙지 않게 상자를 더 넓힐 수 있는 최대 비율
 
 /**
  * 시드 고정 난수(mulberry32) — 테스트와 재현용.
@@ -61,29 +65,50 @@ export function frameNodes(members) {
 }
 
 /**
- * 구역 추첨(해석 결정 #11): 장소 수 N(8~20)과 중심 장소를 뽑고, 중심에서 가까운 활성 장소 N곳을 고른다.
+ * 화면 비율의 상자를 중심에서 키워 가며, 안에 든 장소가 count곳이 되는 가장 작은 상자를 찾는다.
+ * 상자 안의 장소는 모두 구역 멤버(선택 가능)다 — "확대한 화면 안은 다 고를 수 있다".
+ * 장소가 상자 안에 있다 ⟺ max(|dx|, |dy|·aspect) ≤ 상자 반폭. 그래서 이 값으로 정렬하면 바로 구해진다.
+ * @param {SpotNode[]} nodes 활성 장소 @param {SpotNode} center @param {number} count
+ * @param {number} aspect 화면 비율(가로/세로)
+ */
+export function frameByCount(nodes, center, count, aspect) {
+  const keyed = nodes
+    .map((n) => ({ n, k: Math.max(Math.abs(n.svgX - center.svgX), Math.abs(n.svgY - center.svgY) * aspect) }))
+    .sort((a, b) => a.k - b.k || (a.n.id < b.n.id ? -1 : a.n.id > b.n.id ? 1 : 0));
+  const last = keyed[Math.min(count, keyed.length) - 1].k;
+  const next = keyed[count]?.k ?? last * EDGE_ROOM_RATIO;
+  // 다음 장소가 들어오지 않는 범위에서 조금 여유를 둔다. 같은 거리(동률)면 함께 들어온다.
+  const half = Math.max(Math.min((last + next) / 2, last * EDGE_ROOM_RATIO), last + 1, MIN_HALF_WIDTH_M);
+  const halfH = half / aspect;
+  return {
+    box: { x: center.svgX - half, y: center.svgY - halfH, w: 2 * half, h: 2 * halfH }, // 반올림하지 않는다 — 멤버 판정과 정확히 맞춘다
+    members: keyed.filter((e) => e.k <= half).map((e) => e.n),
+  };
+}
+
+/**
+ * 구역 추첨(해석 결정 #11): 장소 수 N(8~20)과 중심 장소를 뽑고, 화면에 N곳이 들어오도록 확대한다.
+ * 확대한 화면 안의 장소는 모두 고를 수 있다.
  * @param {SpotNode[]} nodes
- * @param {{ random?: () => number, min?: number, max?: number, count?: number, centerId?: string }} [opts]
+ * @param {{ random?: () => number, min?: number, max?: number, count?: number, centerId?: string, aspect?: number }} [opts]
+ *   aspect: 지도에 쓸 수 있는 화면 영역의 가로/세로 — 렌더러가 알려 준다
  * @returns {MapSector}
  */
 export function drawSector(nodes, opts = {}) {
   const random = opts.random ?? Math.random;
   const min = opts.min ?? RULES.SECTOR_MIN_PLACES;
-  const max = opts.max ?? RULES.SECTOR_MAX_PLACES;
+  const max = Math.max(min, opts.max ?? RULES.SECTOR_MAX_PLACES);
   const active = activeNodes(nodes);
   if (active.length < min) throw new RangeError(`활성 장소가 ${active.length}곳뿐이라 구역을 만들 수 없다(최소 ${min}곳)`);
   const count = Math.min(opts.count ?? min + Math.floor(random() * (max - min + 1)), active.length);
   const center = opts.centerId ? active.find((n) => n.id === opts.centerId) : active[Math.floor(random() * active.length)];
   if (!center) throw new RangeError(`중심 장소 ${opts.centerId}가 활성 장소가 아니다`);
-  const members = active
-    .map((n) => ({ n, d: Math.hypot(n.svgX - center.svgX, n.svgY - center.svgY) }))
-    .sort((a, b) => a.d - b.d || (a.n.id < b.n.id ? -1 : a.n.id > b.n.id ? 1 : 0))
-    .slice(0, count)
-    .map((e) => e.n);
+  const aspect = opts.aspect && opts.aspect > 0 ? opts.aspect : DEFAULT_ASPECT;
+  const { box, members } = frameByCount(active, center, count, aspect);
   return {
-    sectorId: `sector_${center.id}_${count}`,
+    sectorId: `sector_${center.id}_${members.length}`,
     sectorName: `${center.label} 일대`,
-    viewBox: frameNodes(members),
+    viewBox: box,
     stationIds: members.map((n) => n.id),
   };
 }

@@ -26,6 +26,7 @@ const MARKER_BOX_COMPACT = Object.freeze({ w: 58, h: 52, top: 38 }); // 발표(5
 const MARKER_BOX_DENSE = Object.freeze({ w: 84, h: 50, top: 12 }); // 선택 중인데 자리가 모자랄 때(낮은 가로 화면): 작은 마커
 const REVEAL_FULL_MAX = 4; // 이보다 많이 찍으면 지도 마커는 순위만 보인다(이름·값은 결과 카드에)
 const EDGE_PAD_PX = 6;
+const INSET_GAP_PX = 6; // 게임이 HUD 경계에서 띄워 준 여백(measureInsets의 +6)
 const LEADER_MIN_PX = 6;
 const GRID_STEP_M = 1000;
 
@@ -147,6 +148,41 @@ export class SvgMapCropRenderer {
     return { x: this.view.x + u / this.view.s, y: this.view.y + v / this.view.s };
   }
 
+  /** HUD를 뺀 지도 영역의 가로/세로 — 구역 추첨이 이 비율로 상자를 잡는다. */
+  safeAspect() {
+    const ins = this.insets();
+    const w = Math.max(1, this.root.clientWidth - ins.left - ins.right);
+    const h = Math.max(1, this.root.clientHeight - ins.top - ins.bottom);
+    return w / h;
+  }
+
+  /**
+   * 지금 화면에 겹치지 않게 놓을 수 있는 최대 마커 수.
+   * 보통 마커 기준(dense = false)은 구역 장소 수의 상한으로 — 글씨를 줄이지 않도록,
+   * 작은 마커 기준(dense = true)은 줌할 때 더 확대할지 정하는 데 쓴다.
+   * @param {boolean} [dense]
+   */
+  markerCapacity(dense = false) {
+    const b = dense ? MARKER_BOX_DENSE : MARKER_BOX;
+    const r = this.markerRange(b);
+    return (Math.floor((r.maxX - r.minX) / b.w) + 1) * (Math.floor((r.maxY - r.minY) / b.h) + 1);
+  }
+
+  /** 마커 기준점(고리 중심)을 놓을 수 있는 범위. @param {{ w: number, h: number, top: number }} b */
+  markerRange(b) {
+    const W = this.root.clientWidth;
+    const H = this.root.clientHeight;
+    const ins = this.insets();
+    const minX = ins.left + b.w / 2 + EDGE_PAD_PX;
+    const minY = ins.top + b.top + EDGE_PAD_PX;
+    return {
+      minX,
+      maxX: Math.max(minX, W - ins.right - b.w / 2 - EDGE_PAD_PX),
+      minY,
+      maxY: Math.max(minY, H - ins.bottom - (b.h - b.top) - EDGE_PAD_PX),
+    };
+  }
+
   /** 화면 px 길이 → 지도 좌표 길이. @param {number} px */
   pxToMap(px) {
     return px / this.view.s;
@@ -167,18 +203,54 @@ export class SvgMapCropRenderer {
   }
 
   /**
-   * 추첨 구역으로 줌인하고 멤버 마커를 그린다.
-   * @param {MapSector} sector @param {SpotNode[]} members
-   * @returns {Promise<void>}
+   * 줌인할 화면을 확정한다 — 확대한 지도 영역(HUD 밖)에 보이는 장소는 모두 멤버(선택 가능)다(해석 결정 #11).
+   * 마커를 겹치지 않게 놓을 수 없을 만큼 많이 보이면 구역 중심을 기준으로 조금씩 더 확대한다(minCount 아래로는 줄이지 않는다).
+   * 추첨 때와 지금의 HUD 높이(질문 줄 수 등)가 달라도 '보이는 것 = 고를 수 있는 것'이 지켜진다.
+   * @param {MapSector['viewBox']} box @param {SpotNode[]} candidates @param {number} minCount
    */
-  zoomToSector(sector, members) {
+  planView(box, candidates, minCount) {
+    const W = this.root.clientWidth;
+    const H = this.root.clientHeight;
+    const ins = this.insets();
+    const capacity = this.markerCapacity(true);
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    /** @type {{ box: MapSector['viewBox'], members: SpotNode[] } | null} */
+    let best = null;
+    let b = box;
+    for (let i = 0; i < 16; i++) {
+      const v = this.fit(b);
+      // 여백(INSET_GAP_PX)까지 넓혀 HUD 경계에 걸친 장소도 멤버로 — 마커는 안쪽으로 당겨 그린다
+      const x0 = v.x + (ins.left - INSET_GAP_PX) / v.s;
+      const x1 = v.x + (W - ins.right + INSET_GAP_PX) / v.s;
+      const y0 = v.y + (ins.top - INSET_GAP_PX) / v.s;
+      const y1 = v.y + (H - ins.bottom + INSET_GAP_PX) / v.s;
+      const inside = candidates
+        .filter((n) => n.svgX >= x0 && n.svgX <= x1 && n.svgY >= y0 && n.svgY <= y1)
+        .sort((p, q) => Math.hypot(p.svgX - cx, p.svgY - cy) - Math.hypot(q.svgX - cx, q.svgY - cy) || (p.id < q.id ? -1 : 1));
+      if (best && inside.length < minCount) break; // 더 확대하면 너무 적다 — 직전 화면을 쓴다
+      best = { box: b, members: inside };
+      if (inside.length <= capacity) break;
+      b = { x: cx - (b.w * 0.92) / 2, y: cy - (b.h * 0.92) / 2, w: b.w * 0.92, h: b.h * 0.92 };
+    }
+    return /** @type {{ box: MapSector['viewBox'], members: SpotNode[] }} */ (best);
+  }
+
+  /**
+   * 추첨 구역으로 줌인하고 멤버 마커를 그린다.
+   * @param {MapSector} sector @param {SpotNode[]} candidates 고를 수 있는 장소 전체(활성 장소)
+   * @param {{ minCount?: number }} [o]
+   * @returns {Promise<SpotNode[]>} 확정된 멤버 — 확대한 화면에 보이는 장소 전부
+   */
+  zoomToSector(sector, candidates, o = {}) {
     this.stopAnim();
     this.focusIds = null;
-    this.members = members;
-    this.box = sector.viewBox;
+    const plan = this.planView(sector.viewBox, candidates, o.minCount ?? 1);
+    this.members = plan.members;
+    this.box = plan.box;
     this.layout.clear();
     this.renderMarkers();
-    this.setMembership(new Set(sector.stationIds));
+    this.setMembership(new Set(plan.members.map((n) => n.id)));
     this.root.dataset.mode = 'sector';
     this.root.classList.remove('show-values', 'is-compact');
     const from = this.view;
@@ -204,7 +276,7 @@ export class SvgMapCropRenderer {
         this.animating = false;
         this.apply(to);
         this.layoutMarkers();
-        resolve();
+        resolve(plan.members);
       };
       this.anim = requestAnimationFrame(step);
     });
@@ -239,26 +311,19 @@ export class SvgMapCropRenderer {
   layoutMarkers() {
     const W = this.root.clientWidth;
     const H = this.root.clientHeight;
-    const ins = this.insets();
     // 발표 중에는 결과 패널이 화면을 가리므로 찍힌 장소만 남은 공간에 배치한다.
     const focus = this.focusIds;
     const list = focus ? this.members.filter((n) => focus.has(n.id)) : this.members;
-    /** 상자 크기별 기준점(고리 중심) 배치 범위 @param {{ w: number, h: number, top: number }} b */
-    const rangeFor = (b) => {
-      const x0 = ins.left + b.w / 2 + EDGE_PAD_PX;
-      const y0 = ins.top + b.top + EDGE_PAD_PX;
-      return { minX: x0, maxX: Math.max(x0, W - ins.right - b.w / 2 - EDGE_PAD_PX), minY: y0, maxY: Math.max(y0, H - ins.bottom - (b.h - b.top) - EDGE_PAD_PX) };
-    };
     /** @param {{ w: number, h: number, top: number }} b */
     const capacity = (b) => {
-      const r = rangeFor(b);
+      const r = this.markerRange(b);
       return (Math.floor((r.maxX - r.minX) / b.w) + 1) * (Math.floor((r.maxY - r.minY) / b.h) + 1);
     };
     let box = !focus ? MARKER_BOX : focus.size > REVEAL_FULL_MAX ? MARKER_BOX_COMPACT : MARKER_BOX_REVEAL;
     const dense = !focus && capacity(box) < list.length; // 칸이 모자라면 작은 마커로
     if (dense) box = MARKER_BOX_DENSE;
     this.root.classList.toggle('is-dense', dense);
-    const { minX, maxX, minY, maxY } = rangeFor(box);
+    const { minX, maxX, minY, maxY } = this.markerRange(box);
     /** @param {number} v */
     const cx = (v) => Math.min(maxX, Math.max(minX, v));
     /** @param {number} v */
