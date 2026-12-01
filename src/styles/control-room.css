@@ -548,7 +548,10 @@ body.hub {
 }
 
 /* ============================================================
-   플레이 화면 (play.html) — 제스처 차단(CLAUDE.md 7장)
+   플레이 화면 — 가로 무대(해석 결정 #15) · 제스처 차단(CLAUDE.md 7장)
+   - 무대(.game)는 늘 가로다. 브라우저가 세로면 landscapeStage.js가 무대를 90° 돌린다.
+     그래서 아래에서는 미디어 쿼리 대신 무대 클래스(.is-short 등)로 크기별 스타일을 건다.
+   - 무대 안 요소는 fixed가 아니라 absolute로 둔다(돌아간 무대를 기준으로 배치되게).
    ============================================================ */
 html.play,
 body.play {
@@ -567,16 +570,11 @@ body.play {
   inset: 0;
 }
 
-.play-app,
-.game {
+.play-app {
   position: fixed;
   inset: 0;
   overflow: hidden;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  overscroll-behavior: none;
 }
 
 .boot {
@@ -586,6 +584,34 @@ body.play {
   color: var(--text-dim);
   font: 600 14px var(--font-mono);
   letter-spacing: 0.1em;
+}
+
+.game {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw; /* JS가 무대 크기를 정하기 전 기본값 */
+  height: 100vh;
+  transform-origin: 0 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  /* 노치 안전 영역 — 무대를 돌리면 방향을 바꿔 붙인다 */
+  --sa-top: env(safe-area-inset-top, 0px);
+  --sa-right: env(safe-area-inset-right, 0px);
+  --sa-bottom: env(safe-area-inset-bottom, 0px);
+  --sa-left: env(safe-area-inset-left, 0px);
+}
+
+/* 시계 방향 90°: 화면 위쪽(노치) → 무대 왼쪽, 화면 오른쪽 → 무대 위쪽, 화면 아래쪽 → 무대 오른쪽, 화면 왼쪽 → 무대 아래쪽 */
+.game.is-rotated {
+  --sa-top: env(safe-area-inset-right, 0px);
+  --sa-right: env(safe-area-inset-bottom, 0px);
+  --sa-bottom: env(safe-area-inset-left, 0px);
+  --sa-left: env(safe-area-inset-top, 0px);
 }
 
 /* ── 지도 ── */
@@ -820,9 +846,32 @@ body.play {
   }
 }
 
+/* 자리가 모자란 화면(낮은 가로 화면 + 장소 많음): 작은 마커 */
+.map-root.is-dense .marker-ring {
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+}
+
+.map-root.is-dense .marker-ring::after {
+  inset: 5px;
+}
+
+.map-root.is-dense .marker-label {
+  top: 13px;
+  max-width: 82px;
+  font-size: 10.5px;
+}
+
+/* 발표(5명 이상): 지도 마커는 고리 + 순위만 — 이름·값은 결과 카드에 */
+.map-root.is-compact .marker.is-picked .marker-label {
+  display: none;
+}
+
 /* ── 터치 HUD ── */
 .hud-layer {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
@@ -993,34 +1042,44 @@ body.play {
   box-shadow: 0 0 8px var(--c);
 }
 
-/* ── 상단 HUD 바(노치 회피) ── */
+/* 손가락이 많으면 조준선을 줄인다 */
+.hud-layer.is-crowded .reticle-scale {
+  transform: scale(calc((1.18 - 0.45 * var(--p)) * 0.72));
+}
+
+.hud-layer.is-crowded .reticle-gauge {
+  transform: rotate(-90deg) scale(0.75);
+}
+
+.hud-layer.is-crowded .reticle-pulse {
+  display: none;
+}
+
+/* ── 상단 HUD: [홈] [룰 · 질문 · 다시 뽑기] [전체 화면] ── */
 .hud-top {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   top: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    'home tele'
-    'q q';
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 8px calc(env(safe-area-inset-left) + 10px);
-  background: linear-gradient(rgba(11, 15, 25, 0.94), rgba(11, 15, 25, 0.75) 75%, rgba(11, 15, 25, 0));
+  gap: 10px;
+  padding: calc(var(--sa-top) + 8px) calc(var(--sa-right) + 10px) 8px calc(var(--sa-left) + 10px);
+  background: linear-gradient(rgba(11, 15, 25, 0.95), rgba(11, 15, 25, 0.8) 75%, rgba(11, 15, 25, 0));
 }
 
 .hud-home {
-  grid-area: home;
-}
-
-.telemetry {
-  grid-area: tele;
+  grid-column: 1;
 }
 
 .question-banner {
-  grid-area: q;
+  grid-column: 2;
+}
+
+.fullscreen-btn {
+  grid-column: 3;
 }
 
 .icon-btn {
@@ -1033,71 +1092,19 @@ body.play {
   background: var(--panel);
   text-decoration: none;
   font-size: 18px;
-}
-
-.telemetry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 0;
-  min-width: 0;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: var(--panel);
-  font: 700 12px var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
-.telemetry > span + span::before {
-  content: '|';
-  margin: 0 8px;
-  color: var(--text-faint);
-}
-
-.tm-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--live);
-}
-
-.tm-live {
-  letter-spacing: 0.12em;
-}
-
-.game.is-sample .tm-status {
-  color: var(--sample);
-}
-
-.game.is-stale .tm-time {
-  color: var(--amber);
-}
-
-.tm-sector {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  cursor: pointer;
 }
 
 .question-banner {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px 9px 12px;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 8px 7px 12px;
   border-radius: 14px;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  border: 1px solid rgba(245, 158, 11, 0.5);
   background: var(--panel);
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.08);
-  animation: drop-in 0.3s ease-out;
-}
-
-@keyframes drop-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.1);
 }
 
 .question-text {
@@ -1121,114 +1128,92 @@ body.play {
   cursor: pointer;
 }
 
-/* 좁은 화면: [홈][텔레메트리 두 줄] / [질문] */
-@media (max-width: 640px) {
-  /* 텔레메트리: SECTOR는 늘 둘째 줄 */
-  .telemetry .tm-sector {
-    flex-basis: 100%;
-  }
-
-  .telemetry .tm-sector::before {
-    display: none;
-  }
-
-  /* 질문 배너: [배지 · 다시 뽑기] / [질문] 두 줄 */
-  .question-banner {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'badge . reroll'
-      'q q q';
-    gap: 6px 8px;
-    padding: 8px 10px;
-  }
-
-  .question-banner .rule-badge {
-    grid-area: badge;
-    justify-self: start;
-  }
-
-  .question-text {
-    grid-area: q;
-  }
-
-  .reroll-btn {
-    grid-area: reroll;
-    min-height: 34px;
-  }
-}
-
-/* 자리가 모자란 화면(낮은 가로 화면 + 장소 많음): 작은 마커 */
-.map-root.is-dense .marker-ring {
-  left: -11px;
-  top: -11px;
-  width: 22px;
-  height: 22px;
-}
-
-.map-root.is-dense .marker-ring::after {
-  inset: 5px;
-}
-
-.map-root.is-dense .marker-label {
-  top: 13px;
-  max-width: 82px;
-  font-size: 10.5px;
-}
-
-/* 손가락이 많으면 조준선을 줄인다 */
-.hud-layer.is-crowded .reticle-scale {
-  transform: scale(calc((1.18 - 0.45 * var(--p)) * 0.72));
-}
-
-.hud-layer.is-crowded .reticle-gauge {
-  transform: rotate(-90deg) scale(0.75);
-}
-
-.hud-layer.is-crowded .reticle-pulse {
-  display: none;
-}
-
-/* 발표(5명 이상): 지도 마커는 고리 + 순위만 — 이름·값은 결과 카드에 */
-.map-root.is-compact .marker.is-picked .marker-label {
-  display: none;
-}
-
-/* ── 하단 HUD ── */
+/* ── 하단 HUD: [텔레메트리] [안내] ── */
 .hud-bottom {
-  position: fixed;
+  position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 8;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
-  background: linear-gradient(rgba(11, 15, 25, 0), rgba(11, 15, 25, 0.8) 45%);
+  gap: 12px;
+  padding: 8px calc(var(--sa-right) + 12px) calc(var(--sa-bottom) + 8px) calc(var(--sa-left) + 12px);
+  background: linear-gradient(rgba(11, 15, 25, 0), rgba(11, 15, 25, 0.85) 45%);
   pointer-events: none;
 }
 
+.telemetry {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 48%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  font: 700 12px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.telemetry > span + span::before {
+  content: '|';
+  margin: 0 7px;
+  color: var(--text-faint);
+}
+
+.tm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--live);
+}
+
+.tm-live {
+  letter-spacing: 0.12em;
+}
+
+.game.is-sample .tm-status {
+  color: var(--sample);
+}
+
+.game.is-stale .tm-time {
+  color: var(--amber);
+}
+
+.tm-sector {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 안내는 한 줄로 고정한다 — 높이가 바뀌면 지도 배치가 어긋난다 */
 .hint {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  max-width: 560px;
-  padding: 8px 14px;
+  padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(11, 15, 25, 0.8);
+  background: rgba(11, 15, 25, 0.85);
   color: var(--text-dim);
   font-size: 13px;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .game[data-phase='pick'] .hint {
   color: var(--text);
 }
 
-/* ── 룰렛 ── */
+/* ── 겹쳐 뜨는 화면 ── */
 .overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 20;
   display: grid;
@@ -1236,13 +1221,14 @@ body.play {
   padding: 16px;
 }
 
+/* 룰렛 */
 .roulette-host {
-  background: radial-gradient(circle, rgba(11, 15, 25, 0.25), rgba(11, 15, 25, 0.72));
+  background: radial-gradient(circle, rgba(11, 15, 25, 0.25), rgba(11, 15, 25, 0.75));
 }
 
 .roulette {
-  width: min(460px, 100%);
-  padding: 18px 16px 16px;
+  width: min(600px, 92%);
+  padding: 18px 18px 16px;
   border-radius: 18px;
   border: 1px solid var(--line-strong);
   background: var(--panel);
@@ -1314,9 +1300,9 @@ body.play {
   font-size: 13px;
 }
 
-/* ── 락온 ── */
+/* 락온 */
 .lock-flash {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 25;
   display: grid;
@@ -1328,7 +1314,7 @@ body.play {
 
 .lock-flash span {
   color: var(--amber);
-  font: 900 clamp(34px, 10vw, 68px) var(--font-mono);
+  font: 900 64px var(--font-mono);
   letter-spacing: 0.3em;
   text-shadow: 0 0 26px rgba(245, 158, 11, 0.75);
 }
@@ -1345,61 +1331,41 @@ body.play {
   }
 }
 
-/* ── 결과 발표 ── */
+/* ── 결과 발표: 오른쪽 패널 [제목] / [스크롤되는 순위 목록] / [늘 보이는 버튼] ── */
 .result-host {
-  place-items: end center;
-  padding: 0;
-  background: linear-gradient(rgba(11, 15, 25, 0) 30%, rgba(11, 15, 25, 0.55));
+  place-items: center end;
+  padding: calc(var(--sa-top) + 10px) calc(var(--sa-right) + 10px) calc(var(--sa-bottom) + 10px) 10px;
+  background: linear-gradient(90deg, rgba(11, 15, 25, 0) 35%, rgba(11, 15, 25, 0.6));
   pointer-events: none;
 }
 
-/* [제목] / [스크롤되는 순위 목록] / [늘 보이는 버튼] — 버튼이 스크롤 밖으로 밀리지 않게 */
 .result-panel {
   display: flex;
   flex-direction: column;
-  width: min(560px, 100%);
-  max-height: min(66vh, 680px);
+  width: min(480px, 54%);
+  max-height: 100%;
   overflow: hidden;
-  padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
-  border-radius: 20px 20px 0 0;
+  padding: 14px;
+  border-radius: 20px;
   border: 1px solid var(--line-strong);
-  border-bottom: 0;
   background: var(--panel-solid);
-  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   pointer-events: auto;
   -webkit-user-select: none;
   user-select: none;
-  animation: sheet-up 0.35s ease-out;
+  animation: panel-in 0.35s ease-out;
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateX(30px);
+    opacity: 0;
+  }
 }
 
 .result-head,
 .result-actions {
   flex: none;
-}
-
-@keyframes sheet-up {
-  from {
-    transform: translateY(30px);
-    opacity: 0;
-  }
-}
-
-/* 넓은 화면·가로 화면: 결과 패널을 오른쪽에 세워 지도를 가리지 않는다 */
-@media (min-width: 900px), (orientation: landscape) and (min-width: 560px) {
-  .result-host {
-    place-items: center end;
-    padding: 12px calc(env(safe-area-inset-right) + 12px) 12px 12px;
-    background: linear-gradient(90deg, rgba(11, 15, 25, 0) 40%, rgba(11, 15, 25, 0.55));
-  }
-
-  .result-panel {
-    width: min(440px, 52vw);
-    max-height: calc(100vh - 24px);
-    max-height: calc(100dvh - 24px);
-    border-radius: 20px;
-    border-bottom: 1px solid var(--line-strong);
-    padding-bottom: 16px;
-  }
 }
 
 .result-kicker {
@@ -1437,7 +1403,7 @@ body.play {
   display: grid;
   align-content: start;
   gap: 8px;
-  margin: 14px 0;
+  margin: 10px 0;
   padding: 10px 0 0; /* '당첨!' 도장이 카드 위로 튀어나온다 */
   list-style: none;
   overflow-y: auto;
@@ -1445,7 +1411,7 @@ body.play {
   overscroll-behavior: contain;
 }
 
-/* [순위][장소·부가 정보][값] / 메모(타깃 차이·동점)는 아랫줄 — 메모가 가운데 칸을 밀어내지 않게 */
+/* [순위][장소·부가 정보][값] / 동점 설명은 아랫줄 — 메모가 가운데 칸을 밀어내지 않게 */
 .rank-card {
   position: relative;
   display: grid;
@@ -1472,15 +1438,6 @@ body.play {
   text-align: center;
 }
 
-.rank-main {
-  grid-area: main;
-  min-width: 0;
-}
-
-.nw {
-  white-space: nowrap;
-}
-
 .rank-badge small {
   display: block;
   color: var(--text-dim);
@@ -1502,6 +1459,15 @@ body.play {
 .rank-card.is-last .rank-badge,
 .rank-card.is-last .rank-badge small {
   color: var(--loser);
+}
+
+.rank-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.nw {
+  white-space: nowrap;
 }
 
 .rank-place {
@@ -1553,17 +1519,15 @@ body.play {
   font-size: 12px;
 }
 
+.rank-diff,
 .rank-note {
-  grid-area: note;
   color: var(--amber);
   font-size: 12px;
   font-weight: 700;
 }
 
-.rank-diff {
-  color: var(--amber);
-  font-size: 12px;
-  font-weight: 700;
+.rank-note {
+  grid-area: note;
 }
 
 .rank-stamp {
@@ -1609,6 +1573,93 @@ body.play {
   grid-column: 1 / -1;
 }
 
+/* ── 높이가 낮은 무대(대부분의 폰 가로 화면): HUD와 결과 패널을 촘촘하게 ── */
+.game.is-short .hud-top {
+  gap: 8px;
+  padding-top: calc(var(--sa-top) + 6px);
+  padding-bottom: 6px;
+}
+
+.game.is-short .icon-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+}
+
+.game.is-short .telemetry {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.game.is-short .question-banner {
+  padding: 5px 6px 5px 10px;
+}
+
+.game.is-short .question-text {
+  font-size: 14px;
+}
+
+.game.is-short .reroll-btn {
+  min-height: 32px;
+}
+
+.game.is-short .hud-bottom {
+  padding-top: 6px;
+  padding-bottom: calc(var(--sa-bottom) + 6px);
+}
+
+.game.is-short .hint {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.game.is-short .lock-flash span {
+  font-size: 52px;
+}
+
+.game.is-short .result-panel {
+  padding: 12px;
+}
+
+.game.is-short .result-title {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.game.is-short .result-note {
+  display: none;
+}
+
+.game.is-short .rank-list {
+  margin: 8px 0;
+  gap: 6px;
+}
+
+.game.is-short .rank-card {
+  padding: 7px 10px 7px 8px;
+}
+
+.game.is-short .led {
+  font-size: 18px;
+}
+
+.game.is-short .result-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.game.is-short .result-actions .btn-primary {
+  grid-column: auto;
+}
+
+.game.is-short .result-actions .btn {
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+
 /* ── 오류 ── */
 .fatal {
   position: absolute;
@@ -1637,100 +1688,6 @@ body.play {
   justify-content: center;
   gap: 8px;
   margin-top: 8px;
-}
-
-/* 높이가 낮은 가로 화면(폰을 눕힌 경우): HUD와 결과 패널을 촘촘하게.
-   기본 규칙을 덮어써야 하므로 파일 끝에 둔다(미디어 쿼리는 우선순위를 올리지 않는다). */
-@media (orientation: landscape) and (max-height: 500px) {
-  .hud-top {
-    gap: 6px;
-    padding-top: calc(env(safe-area-inset-top) + 6px);
-    padding-bottom: 6px;
-  }
-
-  .icon-btn {
-    width: 36px;
-    height: 36px;
-    font-size: 16px;
-  }
-
-  .telemetry {
-    flex-wrap: nowrap; /* 한 줄 유지 — 긴 구역 이름은 말줄임 */
-    padding: 5px 9px;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-
-  .telemetry .tm-sector {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .question-banner {
-    padding: 5px 8px 5px 10px;
-  }
-
-  .question-text {
-    font-size: 14px;
-  }
-
-  .reroll-btn {
-    min-height: 32px;
-  }
-
-  .hud-bottom {
-    padding-top: 6px;
-    padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
-  }
-
-  .hint {
-    min-width: 0;
-    padding: 5px 12px;
-    font-size: 12px;
-  }
-
-  .result-panel {
-    padding: 12px;
-  }
-
-  .result-title {
-    margin: 4px 0 0;
-    font-size: 16px;
-  }
-
-  .result-note {
-    display: none;
-  }
-
-  .rank-list {
-    margin: 8px 0;
-    gap: 6px;
-  }
-
-  .rank-card {
-    padding: 7px 10px 7px 8px;
-  }
-
-  .led {
-    font-size: 18px;
-  }
-
-  .result-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .result-actions .btn-primary {
-    grid-column: auto;
-  }
-
-  .result-actions .btn {
-    min-height: 44px;
-    padding: 4px 8px;
-    font-size: 12px;
-    line-height: 1.25;
-    text-align: center;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

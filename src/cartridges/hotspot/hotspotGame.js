@@ -3,6 +3,7 @@
  * 서울 핫플 실시간 인구 내기(hotspot) — 조립 + 상태 머신.
  * 전체 지도(0.8초) → 룰렛(1.5초) → 구역 줌인 → 선택·락온 → 발표.
  * 규칙 판단은 engine/, 그리기는 renderers/, 데이터는 adapters/가 한다. 여기에는 흐름과 게임 문구만 둔다.
+ * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
  */
 import { HUB_URL } from '../../config.js';
 import { RULES, WIN_LABELS } from '../../engine/rules.js';
@@ -11,6 +12,7 @@ import { rankPicks } from '../../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker } from '../../engine/touchController.js';
 import { formatCount, formatStamp } from '../../renderers/format.js';
 import { TouchHud } from '../../renderers/hud.js';
+import { LandscapeStage } from '../../renderers/landscapeStage.js';
 import { ResultView } from '../../renderers/resultView.js';
 import { RouletteView } from '../../renderers/rouletteView.js';
 import { SvgMapCropRenderer } from '../../renderers/svgMapCropRenderer.js';
@@ -48,18 +50,19 @@ const TEMPLATE = `
   <div class="hud-layer" aria-hidden="true"></div>
   <header class="hud-top" data-ui>
     <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
+    <section class="question-banner">
+      <span class="rule-badge">SCAN</span>
+      <p class="question-text">서울 주요 121곳 실시간 관측 중…</p>
+      <button class="reroll-btn" type="button" hidden>🔄 구역/룰 다시 뽑기</button>
+    </section>
+    <button class="icon-btn fullscreen-btn" type="button" aria-label="전체 화면" hidden>⛶</button>
+  </header>
+  <footer class="hud-bottom">
     <div class="telemetry" aria-live="polite">
       <span class="tm-status"><i class="tm-dot"></i><b class="tm-live">LIVE</b></span>
       <span class="tm-time">--:-- 갱신</span>
       <span class="tm-sector">SECTOR: 스캔 중</span>
     </div>
-    <section class="question-banner" hidden>
-      <span class="rule-badge"></span>
-      <p class="question-text"></p>
-      <button class="reroll-btn" type="button">🔄 구역/룰 다시 뽑기</button>
-    </section>
-  </header>
-  <footer class="hud-bottom">
     <p class="hint"></p>
   </footer>
   <div class="overlay roulette-host" data-ui hidden></div>
@@ -78,6 +81,7 @@ export async function mount(root, ctx) {
   const random = ctx.random ?? Math.random;
   root.innerHTML = TEMPLATE;
   const game = /** @type {HTMLElement} */ (root.querySelector('.game'));
+  const stage = new LandscapeStage(game);
   /** @template {Element} T @param {string} sel @returns {T} */
   const $ = (sel) => /** @type {T} */ (/** @type {unknown} */ (game.querySelector(sel)));
 
@@ -113,6 +117,8 @@ export async function mount(root, ctx) {
   const questionText = $('.question-text');
   /** @type {HTMLButtonElement} */
   const rerollBtn = $('.reroll-btn');
+  /** @type {HTMLButtonElement} */
+  const fullscreenBtn = $('.fullscreen-btn');
   const hint = $('.hint');
   const lockFlash = $('.lock-flash');
   const tmLive = $('.tm-live');
@@ -124,24 +130,19 @@ export async function mount(root, ctx) {
   tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
   game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > STALE_MS);
 
-  /** HUD가 가리는 여백 — 지도는 이 안쪽에 맞춘다. */
+  /** HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다. */
   function measureInsets() {
     const W = game.clientWidth;
     const H = game.clientHeight;
-    // 좌우는 상단 바의 padding(노치 안전 영역 + 10px)을 따른다 — 가로로 든 아이폰은 노치가 옆에 온다.
-    const cs = getComputedStyle(hudTop);
+    const cs = getComputedStyle(hudTop); // 좌우 padding = 노치 안전 영역 + 여백
     const ins = {
-      top: hudTop.getBoundingClientRect().bottom + 8,
+      top: hudTop.offsetTop + hudTop.offsetHeight + 6,
       right: (parseFloat(cs.paddingRight) || 10) + 2,
-      bottom: H - hudBottom.getBoundingClientRect().top + 8,
+      bottom: H - hudBottom.offsetTop + 6,
       left: (parseFloat(cs.paddingLeft) || 10) + 2,
     };
-    const panel = result.panel();
-    if (panel) {
-      // 올라오는 애니메이션(transform) 중에도 최종 위치로 재도록 offset 값을 쓴다(오버레이는 화면 원점에 고정).
-      if (panel.offsetWidth > W * 0.75) ins.bottom = Math.max(ins.bottom, H - panel.offsetTop + 8);
-      else ins.right = Math.max(ins.right, W - panel.offsetLeft + 12);
-    }
+    const panel = result.panel(); // 결과 패널은 오른쪽에 선다
+    if (panel) ins.right = Math.max(ins.right, W - panel.offsetLeft + 12);
     return ins;
   }
 
@@ -170,16 +171,22 @@ export async function mount(root, ctx) {
     game.dataset.phase = p;
   }
 
+  /** 화면 좌표 → 지도 좌표 @param {number} cx @param {number} cy */
+  const toMap = (cx, cy) => {
+    const l = stage.toLocal(cx, cy);
+    return renderer.localToMap(l.x, l.y);
+  };
+
   // ── 입력(Chwazi식: 손가락이 화면에 닿아 있는 동안만 플레이어) ──
   const input = attachPointerInput(game, {
     down(key, cx, cy, pinned) {
       if (phase !== 'pick') return;
-      const m = renderer.clientToMap(cx, cy);
+      const m = toMap(cx, cy);
       tracker.down(key, m.x, m.y, { pinned });
     },
     move(key, cx, cy) {
       if (phase !== 'pick') return;
-      const m = renderer.clientToMap(cx, cy);
+      const m = toMap(cx, cy);
       // 선택 단계가 열리기 전에 올려 둔 손가락은 움직이는 순간 등록한다.
       if (key.startsWith('t:') && !tracker.has(key)) tracker.down(key, m.x, m.y);
       else tracker.move(key, m.x, m.y);
@@ -188,10 +195,11 @@ export async function mount(root, ctx) {
       if (phase === 'pick') tracker.up(key);
     },
     hitPin(cx, cy) {
+      const l = stage.toLocal(cx, cy);
       for (const p of tracker.players()) {
         if (!p.key.startsWith('m:')) continue;
-        const c = renderer.mapToClient(p.x, p.y);
-        if (Math.hypot(c.x - cx, c.y - cy) <= PIN_HIT_PX) return p.key;
+        const c = renderer.mapToLocal(p.x, p.y);
+        if (Math.hypot(c.x - l.x, c.y - l.y) <= PIN_HIT_PX) return p.key;
       }
       return null;
     },
@@ -206,6 +214,24 @@ export async function mount(root, ctx) {
     if (phase !== 'pick' || rerollsLeft <= 0) return;
     void startRound({ rerolls: rerollsLeft - 1 });
   });
+
+  // 전체 화면(안드로이드 등 지원하는 브라우저만) — 주소창을 없애 지도를 넓게 쓴다. 가능하면 가로로 고정한다.
+  if (document.fullscreenEnabled) {
+    fullscreenBtn.hidden = false;
+    fullscreenBtn.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          return;
+        }
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        const orientation = /** @type {any} */ (screen.orientation);
+        await orientation?.lock?.('landscape').catch(() => {});
+      } catch {
+        // 막혀도 게임은 그대로 된다
+      }
+    });
+  }
 
   // ── 라운드 흐름 ──
   /** @param {{ sector?: MapSector, rerolls?: number }} o */
@@ -224,16 +250,18 @@ export async function mount(root, ctx) {
     result.hide();
     roulette.hide();
     renderer.clearReveal();
-    banner.hidden = true;
+    banner.hidden = false;
+    rerollBtn.hidden = true;
     lockFlash.hidden = true;
+    ruleBadge.textContent = 'SCAN';
+    questionText.textContent = '서울 주요 121곳 실시간 관측 중…';
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
-    setHint('서울 주요 121곳 실시간 관측 중…');
+    setHint('구역과 룰을 뽑는 중…');
     renderer.showOverview();
     await sleep(RULES.OVERVIEW_MS);
     if (my !== gen) return;
 
     setPhase('roulette');
-    setHint('구역과 룰을 뽑는 중…');
     await roulette.spin({
       zone: sector.sectorName,
       count: members.length,
@@ -249,7 +277,6 @@ export async function mount(root, ctx) {
     ruleBadge.textContent = WIN_LABELS[rule.winCondition];
     questionText.textContent = round.cartridge.question;
     rerollBtn.hidden = rerollsLeft <= 0;
-    banner.hidden = false;
     tmSector.textContent = `SECTOR: ${sector.sectorName} (${members.length}곳)`;
     setPhase('zoom');
     setHint('');
@@ -260,7 +287,7 @@ export async function mount(root, ctx) {
     setPhase('pick');
     // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
     for (const t of input.activeTouches()) {
-      const m = renderer.clientToMap(t.x, t.y);
+      const m = toMap(t.x, t.y);
       tracker.down(t.key, m.x, m.y);
     }
     startLoop();
@@ -301,13 +328,13 @@ export async function mount(root, ctx) {
     renderer.setOccupancy(new Map(players.map((p) => [p.targetId, p.slot])));
     hud.render(
       players.map((p) => {
-        const c = renderer.mapToClient(p.x, p.y);
-        const m = renderer.markerClientPos(p.targetId);
+        const c = renderer.mapToLocal(p.x, p.y);
+        const m = renderer.markerLocalPos(p.targetId);
         return { key: p.key, slot: p.slot, x: c.x, y: c.y, tx: m?.x ?? null, ty: m?.y ?? null, label: byId.get(p.targetId)?.label ?? '' };
       }),
       progress,
       locked,
-      { top: hudTop.getBoundingClientRect().bottom + 4, bottom: hudBottom.getBoundingClientRect().top - 4 },
+      { top: hudTop.offsetTop + hudTop.offsetHeight + 4, bottom: hudBottom.offsetTop - 4 },
     );
     // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터.
     const n = players.length;

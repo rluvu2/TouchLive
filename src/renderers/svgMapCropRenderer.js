@@ -1,7 +1,8 @@
 // @ts-check
 /**
  * svg_map_crop 렌더러(해석 결정 #4) — 121곳 영역 폴리곤으로 서울 지도를 그리고 추첨 구역으로 확대한다.
- * - 화면 좌표 ↔ 지도 좌표 변환을 함수로 넘겨준다. 엔진은 지도 좌표만 안다(CLAUDE.md 4장).
+ * - 무대 좌표(가로 무대 기준 px, landscapeStage.js) ↔ 지도 좌표 변환을 함수로 넘겨준다. 엔진은 지도 좌표만 안다(CLAUDE.md 4장).
+ *   무대가 90° 돌아가 있을 수 있으므로 getBoundingClientRect를 쓰지 않는다.
  * - 붙어 있는 장소는 마커를 벌려 그리고 실제 위치와 지시선으로 잇는다. 스냅 대상은 이 표시 위치다(해석 결정 #12).
  * - 게임 규칙은 판단하지 않는다. 값(metricValue)은 reveal() 이후에만 그린다.
  */
@@ -136,22 +137,14 @@ export class SvgMapCropRenderer {
     this.svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   }
 
-  /** 지도 좌표 → 지도 영역 기준 px. @param {number} x @param {number} y */
+  /** 지도 좌표 → 무대 좌표(px). 지도 영역은 무대 왼쪽 위에 붙어 있다. @param {number} x @param {number} y */
   mapToLocal(x, y) {
     return { x: (x - this.view.x) * this.view.s, y: (y - this.view.y) * this.view.s };
   }
 
-  /** @param {number} clientX @param {number} clientY */
-  clientToMap(clientX, clientY) {
-    const r = this.root.getBoundingClientRect();
-    return { x: this.view.x + (clientX - r.left) / this.view.s, y: this.view.y + (clientY - r.top) / this.view.s };
-  }
-
-  /** @param {number} x @param {number} y */
-  mapToClient(x, y) {
-    const r = this.root.getBoundingClientRect();
-    const p = this.mapToLocal(x, y);
-    return { x: r.left + p.x, y: r.top + p.y };
+  /** 무대 좌표(px) → 지도 좌표. @param {number} u @param {number} v */
+  localToMap(u, v) {
+    return { x: this.view.x + u / this.view.s, y: this.view.y + v / this.view.s };
   }
 
   /** 화면 px 길이 → 지도 좌표 길이. @param {number} px */
@@ -324,12 +317,10 @@ export class SvgMapCropRenderer {
     return [...this.layout.values()].map((s) => ({ id: s.id, x: this.view.x + s.x / this.view.s, y: this.view.y + s.y / this.view.s }));
   }
 
-  /** @param {string} id */
-  markerClientPos(id) {
+  /** 마커 표시 위치(무대 좌표). @param {string} id */
+  markerLocalPos(id) {
     const s = this.layout.get(id);
-    if (!s) return null;
-    const r = this.root.getBoundingClientRect();
-    return { x: r.left + s.x, y: r.top + s.y };
+    return s ? { x: s.x, y: s.y } : null;
   }
 
   /**
