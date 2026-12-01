@@ -18,3 +18,7 @@ Thumbs.db
 
 # 수집 스크립트의 임시 파일(원자적 쓰기 중간 산출물)
 *.tmp
+
+# 실시간 인구 데이터 — 커밋하지 않는다. 배포 워크플로가 Pages 배포본에만 넣는다(CLAUDE.md 해석 결정 #18).
+# 로컬: node scripts/pull_site_data.mjs(배포본 받기) · fetch_place_data.mjs(키로 수집) · fetch_place_data.mjs --sample
+public/data/

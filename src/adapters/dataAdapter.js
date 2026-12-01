@@ -8,7 +8,7 @@ import { StaticJsonAdapter } from './staticJsonAdapter.js';
 
 /**
  * @typedef {Object} DataAdapter
- * @property {(name: string) => Promise<any>} loadData    실시간 데이터(public/data/<name>.json, 크론이 갱신)
+ * @property {(name: string) => Promise<any>} loadData    실시간 데이터(public/data/<name>.json, 배포 워크플로가 갱신 · 커밋하지 않음)
  * @property {(file: string) => Promise<any>} loadAsset   정적 자산(public/assets/<file>)
  */
 
