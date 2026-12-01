@@ -13,25 +13,25 @@
 - **Phase 1 종목 — 서울 핫플 실시간 인구 내기(`hotspot`)**: 서울시가 실시간 인구를 공개하는 주요 121장소(관광특구·고궁·인구밀집지역·발달상권·공원) 가운데 한 구역을 확대해 보여 주고, 각자 장소를 찍어 지금 그곳의 실시간 인구로 승부한다.
 - **핵심 가치**: 결과는 앱이 아니라 공공데이터가 정한다. 그래서 판정은 결정론적이고 설명 가능해야 한다.
 - **톤**: "서울 실시간 관제센터 HUD"(승강장 LED 전광판 + 교통 관제 레이더). 흔한 다크 네온이나 단색 원 터치 이펙트(Chwazi류)는 쓰지 않는다.
-- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/`이다(해석 결정 #16).
+- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/`이다(해석 결정 #16).
 
 | Phase | 프론트엔드 | 호스팅 / 백엔드 | 데이터 | 산출물 |
 |---|---|---|---|---|
-| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages | Actions 크론 → `public/data/*.json`(서울시 실시간 도시데이터의 인구) | 허브 + 서울 핫플 실시간 인구 내기 |
+| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages(Actions 배포) | Actions가 수집해 배포본에만 넣는 `public/data/*.json`(커밋하지 않음 · 서울시 실시간 도시데이터의 인구) | 허브 + 서울 핫플 실시간 인구 내기 |
 | 2 | Vanilla JS + 게임별 렌더러 | + GCP Cloud Functions 프록시 | 온디맨드 실시간 API + 캐시 | 지하철 인구 내기(구 Phase 1) · CCTV · 따릉이 · 유가 · 기상 카트리지 |
 | 3 | Next.js(App Router) + TS + Tailwind | + GCP Functions LLM 에이전트 | LLM이 검증된 API 레지스트리에서 선택 | 자연어 → 즉석 내기 게임 |
 
 ## 2. 진행 현황과 작업 방식
 
-현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했다(2026-12-01). 실데이터 121곳 수집, 단위 테스트 41개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. Pages 배포는 되고 데이터 크론(Secret 등록 완료)도 설정돼 있지만, GitHub가 예약 실행을 거의 만들지 않아 수동 갱신을 함께 한다(9장 워크플로, 12장 #5). 남은 것: 실기기 확인(1.4), 일일 호출 한도·데이터 이용 조건 확인(1.2), 데이터 자동 갱신 방식(12장 #5). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
+현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했다(2026-12-01). 실데이터 121곳 수집, 단위 테스트 41개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 예약 실행도 설정돼 있지만 GitHub가 거의 만들지 않아 수동 갱신(Run workflow)을 함께 한다(9장 배포 워크플로, 12장 #5). 남은 것: 실기기 확인(1.4), 일일 호출 한도·데이터 이용 조건 확인(1.2), 데이터 자동 갱신 방식(12장 #5). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
 
 - [x] **1.1 뼈대 & 관제센터 허브** — 읽을 곳: 명세 §3, §5.1 / 이 파일 4장(폴더 구조)
   `index.html`, `play.html`, `src/styles/control-room.css`, `src/pages/hub.js`. 라이브 티커, 종목 카드 그리드(PLAY NOW 서울 핫플 · COMING SOON 지하철·CCTV·따릉이·주유소·기상청 · PHASE 3 LABS), 출처 푸터.
   완료 기준: 로컬 서버에서 허브가 뜨고 `[PLAY NOW]`가 게임 주소 `./hotspot/`으로 이동한다. 데이터 JSON이 아직 없으면 티커는 에러 없이 대기 상태를, 샘플 데이터면 `SAMPLE`을 보인다(해석 결정 #14).
 - [ ] **1.2 장소 지도 데이터 + 실시간 파이프라인** — 읽을 곳: 명세 §4, §5.5(동점 방지) / 이 파일 9장 / 선행: GitHub 원격 저장소(`rluvu2/TouchLive`, 연결 완료), 서울열린데이터광장 일반 인증키(샘플 키로는 한 장소만 온다)
-  `scripts/build_place_geo.mjs`(목록 xlsx + 영역 zip → `public/assets/seoul_places.geo.json`), `scripts/fetch_place_data.mjs`(→ `public/data/places_live.json` · `meta.json`), `.github/workflows/update-places.yml`, 개발용 샘플 JSON. 원본 두 파일을 `data-src/`로 옮긴다.
+  `scripts/build_place_geo.mjs`(목록 xlsx + 영역 zip → `public/assets/seoul_places.geo.json`), `scripts/fetch_place_data.mjs`(→ `public/data/places_live.json` · `meta.json`), `scripts/pull_site_data.mjs`(배포된 데이터 받기), `.github/workflows/deploy.yml`(사이트 배포 + 데이터 갱신), 개발용 샘플 JSON. 원본 두 파일을 `data-src/`로 옮긴다.
   완료 기준: 키 없이 샘플로 개발할 수 있고, 키가 있으면 121곳을 받아 검증한 JSON이 생성된다(응답 장소 코드 = 요청 코드). 수집이 실패하면 기존 JSON이 그대로 남는다. 실제 키로 일일 호출 한도를 확인했다.
-  상태: 스크립트·샘플·실데이터 수집(121/121곳, 약 2초)·워크플로 완료. Secret 등록 후 크론이 데이터를 커밋하는 것을 확인했다(2026-12-01). 남음: 일일 호출 한도, 데이터셋 이용 조건.
+  상태: 스크립트·샘플·실데이터 수집(121/121곳, 약 2초)·배포 워크플로 완료. 데이터는 커밋하지 않고 배포본에만 넣는다 — push 실행이 직전 데이터를 받고 121곳을 새로 받아 약 1분 만에 배포하는 것을 확인했다(2026-12-01, 해석 결정 #18). 남음: 일일 호출 한도, 데이터셋 이용 조건, 자동 갱신(12장 #5).
 - [x] **1.3 지도 확대 렌더러 & 더블 랜덤 룰렛** — 읽을 곳: 명세 §5.2(줌 연출의 개념), §5.3 / 해석 결정 #10~#12
   `src/renderers/svgMapCropRenderer.js`, `src/engine/rouletteEngine.js`(구역 추첨 포함).
   완료 기준: 서울 전체 지도 0.8초 → 추첨 구역으로 줌인, 1.5초 슬롯(구역 + 룰), 다시 뽑기 판당 1회. 확대한 화면에 들어오는 장소 수가 판마다 8~20곳 사이에서 랜덤으로 바뀌고, 화면에 보이는 장소는 모두 고를 수 있다. 붙어 있는 장소도 마커가 겹치지 않아 손가락으로 구분해 찍을 수 있다.
@@ -41,8 +41,8 @@
   상태: 구현과 헤드리스 점검(손가락 3·8·9개, 떼면 리셋, Shift+클릭 디버그) 완료. 남음: 실기기 확인.
 - [ ] **1.5 결과 발표 & GitHub Pages 배포** — 읽을 곳: 명세 §5.5(동점 방지), §5.6
   `src/engine/scoringEngine.js` + 결과 연출(`src/renderers/resultView.js`).
-  완료 기준: LED 카운트업 · 순위 카드 · 꼴찌 연출 · 버튼 3종이 동작하고, MAX/MIN/BLACKJACK과 동점 판정을 검증했으며, 배포 URL에서 동작하고 크론 커밋이 사이트에 반영된다.
-  상태: 판정(단위 테스트)·발표 화면·버튼 3종 완료. 남음: 배포와 크론 반영 확인.
+  완료 기준: LED 카운트업 · 순위 카드 · 꼴찌 연출 · 버튼 3종이 동작하고, MAX/MIN/BLACKJACK과 동점 판정을 검증했으며, 배포 URL에서 동작하고 수집한 데이터가 배포에 반영된다.
+  상태: 판정(단위 테스트)·발표 화면·버튼 3종 완료. Actions 배포와 수집 데이터 반영을 확인했다(2026-12-01 — 실행 파일 25개가 커밋본과 같고, 데이터가 11:10 → 15:55 기준으로 바뀜). 남음: 예약 실행으로 자동 반영(12장 #5).
 
 작업 방식:
 
@@ -64,6 +64,10 @@ node scripts/dev-server.mjs 8081      # 포트 변경
 # 장소 지도 데이터 생성 — 목록·영역 원본이 바뀔 때만 실행하고 결과를 커밋한다
 node scripts/build_place_geo.mjs "data-src/서울시 주요 121장소 목록.xlsx" "data-src/서울시 주요 121장소 영역.zip"
 
+# 실시간 인구 데이터(public/data)는 커밋하지 않는다(해석 결정 #18) — 새로 받은 저장소는 아래 셋 중 하나로 만든다
+# 배포된 사이트의 데이터 받기 — 키 없이 실데이터로 개발할 때
+node scripts/pull_site_data.mjs
+
 # 실시간 인구 수집 — 키는 .env에서 읽는다(파일이 없거나 값이 비면 기존 JSON 유지)
 node --env-file-if-exists=.env scripts/fetch_place_data.mjs
 # 예약 실행과 같은 조건 — 새 15분 구간(0·15·30·45분) 데이터가 나왔을 때만 121곳을 받는다
@@ -79,6 +83,7 @@ node --test
 - 로컬 서버는 `scripts/dev-server.mjs`만 쓴다. 저장소 루트를 서빙하는데 `.env`도 루트에 있고, 범용 정적 서버는 `.env`를 그대로 내보낼 수 있다(`http-server`는 `--no-dotfiles`를 줘도 노출되는 것을 확인했다). `dev-server.mjs`는 점(.)으로 시작하는 경로와 허용 목록 밖의 확장자를 404로 막고 캐시를 끈다. 새 파일 형식(.wasm 등)이 필요하면 허용 목록에 추가한다. GitHub Pages처럼 슬래시 없는 폴더 주소(`/hotspot`)는 `/hotspot/`으로 보내는데, `Location`은 정규화한 같은 사이트 경로로만 만든다(오픈 리다이렉트 방지).
 - 처음 실행할 때 Windows 방화벽 창이 뜨면 '개인 네트워크'만 허용한다(폰 테스트용). PC에서만 볼 때는 `$env:HOST = "127.0.0.1"; node scripts/dev-server.mjs`.
 - 저장소 루트를 그대로 서빙하므로 로컬과 GitHub Pages의 경로 구조가 같다(해석 결정 #1).
+- 로컬에서 수집한 데이터는 사이트에 올라가지 않는다. 사이트 데이터를 바꾸는 것은 배포 워크플로뿐이다(수동 갱신: Actions → `deploy` → Run workflow).
 - PC에서는 `Shift+클릭` 디버그 핀으로 판정 로직만 확인할 수 있다(일반 클릭은 무시). 제스처 간섭·진동·롱프레스 메뉴·동시 터치 한계는 실기기에서만 드러난다.
 
 ## 4. 아키텍처 — 3계층 분리 (Next.js 이관의 전제)
@@ -97,12 +102,12 @@ Phase 1 기본 폴더 구조다(명세 §8 트리는 지하철 기준이다). �
 
 ```
 index.html(메인) · hotspot/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
-.github/workflows/update-places.yml      정각 1분 전(:14·:29·:44·:59) 시도 · 15분 구간마다 수집 → public/data 갱신
+.github/workflows/deploy.yml             사이트 배포 + 실시간 인구 갱신(데이터는 배포본에만) · 예약 :14·:29·:44·:59
 data-src/                                장소 목록 xlsx · 영역 zip 원본 (지도 데이터 재생성용)
 docs/TOUCH_LIVE_SPEC.md
 public/assets/seoul_places.geo.json      121곳 영역 폴리곤 + 대표점 (지도 좌표, 정적) · favicon.svg
-public/data/places_live.json · meta.json 실시간 인구 (크론 갱신)
-scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs
+public/data/places_live.json · meta.json 실시간 인구 (배포 워크플로가 만든다 · 커밋 제외)
+scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · pull_site_data.mjs
 src/config.js                            경로 설정 한 곳 (해석 결정 #1)
 src/styles/control-room.css
 src/pages/  hub.js · play.js · screenWakeLock.js   페이지 진입점 · 화면 꺼짐 방지
@@ -110,7 +115,7 @@ src/adapters/  dataAdapter.js · staticJsonAdapter.js
 src/engine/  types.js · rules.js · touchController.js · rouletteEngine.js · scoringEngine.js
 src/renderers/  landscapeStage.js · svgMapCropRenderer.js · hud.js · rouletteView.js · resultView.js · format.js
 src/cartridges/  registry.js · hotspot/hotspotGame.js
-tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 표본
+tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 · 실데이터 표본(places_live · meta)
 ```
 
 - **`engine/`** — 프레임워크 비종속 순수 ESM + JSDoc.
@@ -226,20 +231,24 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - 정규화: `metricValue` = (`AREA_PPLTN_MIN` + `AREA_PPLTN_MAX`) / 2, `tieBreakerValue`는 해석 결정 #6, `metricUnit` = `"명"`, `svgX/svgY`는 지오 파일의 대표점, `meta`에는 혼잡도 등급·인구 구간·2030 비율·장소별 기준 시각·분류를 넣는다.
 - 전체 `updatedAt`은 장소별 `PPLTN_TIME` 중 가장 최근 값을 `+09:00` ISO 8601로 바꾼 것이다.
 - 쓰기 전에 검증한다: 응답 코드 = 요청 코드, 숫자 파싱, 유효 장소 수가 기준(스크립트 상수) 이상. 키 없음·API 오류·검증 실패면 **기존 JSON을 덮어쓰지 않고** 끝낸다(직전 정상 데이터 유지). 로컬에서 키가 없으면 경고만 하고 샘플을 그대로 둔다.
-- 출력: `public/data/places_live.json`(라운드와 무관한 `GameCartridge` 부분, 해석 결정 #2), `public/data/meta.json`(허브 티커용 — 갱신 시각, 등급별 장소 수, `source: "live" | "sample"`).
+- 출력: `public/data/places_live.json`(라운드와 무관한 `GameCartridge` 부분, 해석 결정 #2), `public/data/meta.json`(허브 티커용 — 갱신 시각, 등급별 장소 수, `source: "live" | "sample"`). 커밋하지 않는다(`.gitignore`) — 배포 워크플로가 Pages 배포본에만 넣는다(해석 결정 #18).
 - 인증키 오류는 JSON을 요청해도 XML(`<CODE>INFO-100</CODE>`)로 온다. 스크립트는 두 형식을 다 읽고, INFO-100이면 나머지 요청을 멈춘다.
 - `--sample`은 실데이터와 같은 정규화를 거친 임의 값(장소 id로 고정)을 만들고 `meta.json`에 `source: "sample"`을 쓴다. 지금 데이터가 실데이터면 `--force` 없이는 덮지 않는다.
-- `--only-new-slot`(예약 실행용): 목록 첫 장소 하나만 먼저 받아, 원천 기준 시각이 저장된 `updatedAt`보다 새 15분 구간(0·15·30·45분)에 들어섰을 때만 121곳을 받는다(`needsRefresh`). 예약 실행이 몰리거나 겹쳐도 같은 구간을 두 번 받거나 커밋하지 않는다. 확인용 요청이 실패하면 121곳을 그대로 받는다.
+- `--only-new-slot`(예약 실행용): 목록 첫 장소 하나만 먼저 받아, 원천 기준 시각이 저장된 `updatedAt`(워크플로에서는 배포된 사이트에서 받은 것)보다 새 15분 구간(0·15·30·45분)에 들어섰을 때만 121곳을 받는다(`needsRefresh`). 실행이 몰리거나 겹쳐도 같은 구간을 두 번 받거나 배포하지 않는다. 확인용 요청이 실패하면 121곳을 그대로 받는다.
 - 서울시 인구 데이터는 30분 남짓 늦게 올라온다(2026-12-01 11:10에 받은 최신 기준 시각이 10:35). 정각에 받아도 정각 데이터는 아직 없다.
 
-**워크플로** (`.github/workflows/update-places.yml`)
+**배포 워크플로** (`.github/workflows/deploy.yml` — Pages 소스: GitHub Actions, 해석 결정 #18)
 
-- `schedule`(`14,29,44,59` — 정각·15·30·45분 1분 전, 사용자 지정, `--only-new-slot`) + `workflow_dispatch`(수동 실행 — 늘 121곳을 받는다), `permissions: contents: write`, `concurrency`로 중복 실행 방지, 내용이 바뀐 경우에만 커밋. Secret `SEOUL_API_KEY`가 없으면 수집을 건너뛴다.
+- 데이터는 커밋하지 않는다. 저장소 루트에 `public/data/*.json`을 더해 Pages에 바로 배포한다(`upload-pages-artifact`가 `.git` · `.github` · 점으로 시작하는 파일을 뺀다). main에는 코드 커밋만 남는다.
+- 순서: ① 배포된 사이트에서 직전 데이터를 받는다(`pull_site_data.mjs` — 검증을 통과해야만 쓴다) ② 수집 ③ 배포할지 정한다 ④ 배포(`github-pages` 환경). 배포하지 않는 실행은 ④를 건너뛰어 Deployments 기록도 남지 않는다.
+- `push`(main): 코드 배포. 새 15분 구간 데이터가 나왔으면 함께 받고(`--only-new-slot`), 수집이 실패해도 직전 데이터로 배포한다.
+- `schedule`(`14,29,44,59` — 정각·15·30·45분 1분 전, 사용자 지정): `--only-new-slot`. 새 데이터나 아직 배포되지 않은 코드(마지막 `github-pages` 배포의 커밋과 비교)가 있을 때만 배포한다.
+- `workflow_dispatch`(수동 갱신): 늘 121곳을 받아 배포한다. 로컬에서 수집한 데이터는 사이트에 올라가지 않으므로 수동 갱신은 이것뿐이다.
+- schedule·수동 실행에서 수집이 실패하면 실행이 실패로 끝나고 배포하지 않는다(지금 사이트 유지). 직전 데이터도 못 받고 수집도 실패해 배포할 데이터가 없으면 push도 배포하지 않는다. Secret `SEOUL_API_KEY`가 없으면 수집을 건너뛰고 직전 데이터를 쓴다.
+- `concurrency`(`pages`)로 한 번에 하나만 돈다. Pages CDN은 최대 10분 묵은 사본을 주고 쿼리·`no-cache`로도 우회되지 않는다(2026-12-01 확인). 그래서 배포 직후의 실행은 비교 기준이 한 구간 늦을 수 있는데, 그러면 121곳을 한 번 더 받을 뿐이다.
 - 호출량은 121곳 × 하루 96구간 ≈ 11,600회 + 확인용 1곳 × 96회다. 실제 키의 일일 한도를 1.2에서 확인하고, 모자라면 구간(`REFRESH_SLOT_MIN`)을 늘린다.
-- Actions 예약 실행은 늦거나 빠진다(GitHub 문서: 정각 무렵이 가장 붐비고, 몰리면 일부를 버린다). 이 저장소는 특히 심하다 — `*/15`에서 17시간 동안 1번, `2-59/5`에서 40분 동안 0번 돌았다(2026-12-01). 저장소·계정·Secret·권한 설정에는 문제가 없음을 확인했다(그 1번은 성공). 그래서 정각에 몰리는 실행보다 먼저 들어가도록 1분 전에 시도한다(사용자 지정).
-- 예약 실행이 돌지 않으면 수동으로 갱신한다: Actions → `update-places` → Run workflow, 또는 로컬에서 `node --env-file-if-exists=.env scripts/fetch_place_data.mjs` 후 `public/data`만 커밋해 푸시. 자동 갱신을 확실히 하는 방식은 12장 미결 #5.
-- UI는 갱신 주기를 약속하지 말고 `updatedAt`을 보여준다. 브랜치 배포 Pages는 빌드가 시간당 약 10회(소프트 한도)라 데이터 커밋을 시간당 4회 이하로 유지한다.
-- 크론이 main에 계속 커밋하므로 push 전에는 `git pull --rebase`가 필요하다.
+- Actions 예약 실행은 늦거나 빠진다(GitHub 문서: 정각 무렵이 가장 붐비고, 몰리면 일부를 버린다). 이 저장소는 특히 심하다 — `*/15`에서 17시간 동안 1번, `2-59/5`에서 40분 동안 0번, `14,29,44,59`에서 4시간 반(시도 시각 18번) 동안 0번 돌았다(2026-12-01). 저장소·계정·Secret·권한 설정에는 문제가 없음을 확인했다(그 1번은 성공). 정각에 몰리는 실행보다 먼저 들어가도록 1분 전에 시도한다(사용자 지정). 자동 갱신을 확실히 하는 방식은 12장 미결 #5.
+- 직접 만든 Actions 워크플로로 배포하면 Pages의 '빌드 시간당 10회' 소프트 한도가 적용되지 않는다(GitHub 문서). 그래도 데이터 배포는 15분 구간마다 한 번 이하다. UI는 갱신 주기를 약속하지 말고 `updatedAt`을 보여준다.
 
 ## 10. 코딩 컨벤션
 
@@ -252,7 +261,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 
 ## 11. 해석 결정 (명세의 모순·누락을 이렇게 정리했다)
 
-1. **경로·배포 모델** — 명세 트리는 `public/`을 "Pages 루트"라 하지만 `index.html` · `play.html` · `src/`가 그 밖에 있어 그대로는 성립하지 않는다. Phase 1은 **저장소 루트를 그대로 서빙**한다(Pages: main 브랜치 `/ (root)`, 루트에 `.nojekyll`). 데이터·에셋은 `./public/data/…`, `./public/assets/…`로 참조하고, 명세 본문의 `data/*.json`은 `public/data/*.json`을 뜻한다. 기본 경로는 `src/config.js` 한 곳에 두어 Next.js 이관 때(`public/`이 `/`로 서빙됨) 한 줄만 바꾼다.
+1. **경로·배포 모델** — 명세 트리는 `public/`을 "Pages 루트"라 하지만 `index.html` · `play.html` · `src/`가 그 밖에 있어 그대로는 성립하지 않는다. Phase 1은 **저장소 루트를 그대로 서빙**한다(Pages 소스는 GitHub Actions — 배포 워크플로가 저장소 루트에 실시간 데이터를 더해 올린다, #18. 루트의 `.nojekyll`은 브랜치 배포로 되돌릴 때를 위해 남겨 둔다). 데이터·에셋은 `./public/data/…`, `./public/assets/…`로 참조하고, 명세 본문의 `data/*.json`은 `public/data/*.json`을 뜻한다. 기본 경로는 `src/config.js` 한 곳에 두어 Next.js 이관 때(`public/`이 `/`로 서빙됨) 한 줄만 바꾼다.
 2. **JSON과 라운드의 분리** — `places_live.json`에는 라운드와 무관한 부분(`id`, `title`, `rendererType`, `updatedAt`, `attribution`, `nodes`)만 담는다. `question` · `winCondition` · `targetValue` · `activeSector`는 룰렛이 매 판 채워 완전한 `GameCartridge`를 만든다. 영역 폴리곤은 `seoul_places.geo.json`(정적)에 따로 두고 렌더러만 읽는다.
 3. **구역 장소 수는 '활성 장소' 기준** — 활성 = 이번 데이터에 유효한 값이 있는 장소. 한 구역의 활성 장소 수 N은 판마다 8~20에서 균등 랜덤으로 뽑는다(2026-11-30 사용자 지정. 명세의 "20개 미만" 대신 이 범위를 따른다). 전체 활성 장소가 N보다 적으면 있는 만큼 쓰고, 8곳 미만이면 판을 시작하지 않고 데이터 오류를 보인다. 최소 8곳 = 최대 인원 8명이라 손가락마다 빈 장소가 항상 있다.
 4. **이름 매핑** — 승리 조건 UI 라벨 MAX/MIN/BLACKJACK ↔ 코드 값 `highest`/`lowest`/`target_closest`. 렌더러: `svg_map_crop`→`SvgMapCropRenderer`(Phase 1은 영역 폴리곤으로 SVG를 직접 그리고, Phase 2 지하철은 같은 렌더러에 노선도 SVG 입력을 더한다), `snapshot_roi`→`SnapshotRoiRenderer`, `hex_grid`→`HexGridRenderer`, `card_grid`→`CardGridRenderer`. 명세 다이어그램의 `GridTileRenderer`는 hex/card 그리드의 총칭(공통 베이스)이고, `DynamicAutoRenderer`는 새 타입이 아니라 Phase 3에서 위 타입 중 하나를 고르는 선택 로직이다.
@@ -273,6 +282,10 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 15. **가로 무대** (2026-12-01 사용자 결정: "더 넓게 쓰기 위해 가로로") — 플레이 화면은 늘 가로다. 회전 잠금을 켠 폰도 가로로 보이도록, 브라우저가 세로면 무대를 시계 방향 90° 돌려 그린다(`src/renderers/landscapeStage.js`). 폰을 왼쪽으로 눕히면(가로 기본 방향) 바로 읽힌다. 구현 주의는 7장 '가로 무대'.
 16. **게임별 주소** (2026-12-01 사용자 결정) — 메인은 `/`, 게임은 `/<카트리지 id>/`(예: `/hotspot/`)로 바로 들어간다. 페이지 위치가 둘로 나뉘므로 `src/config.js`는 페이지 기준 상대경로 대신 `import.meta.url`(모듈 위치)로 저장소 루트를 구해 데이터·에셋·허브·게임 주소를 만든다. HTML의 정적 링크·스크립트는 각 페이지 기준 상대경로(`./hotspot/`, `../src/…`)다.
 17. **글씨 크기** (2026-12-01 사용자 결정: "모두가 가운데 놓인 폰을 보니 글씨가 잘 안 보인다") — 8장 '글씨 크기'를 따른다. 글씨를 줄여 장소를 더 넣기보다, 장소 수 상한을 보통 크기 마커가 들어가는 수로 낮춘다(작은 마커는 예외적인 경우만).
+18. **실시간 데이터는 커밋하지 않는다** (2026-12-01 사용자 결정: "커밋에 쌓이는 게 불만") — `public/data/*.json`은 저장소에 두지 않고(`.gitignore`) 배포 워크플로가 Pages 배포본에만 넣는다(Pages 소스: GitHub Actions, 9장 배포 워크플로).
+    - 직전 데이터의 원본은 배포된 사이트다. 다음 실행이 내려받아 비교 기준으로 쓰고, 새로 받지 못하면 그대로 다시 올린다. 데이터 이력은 남지 않는다.
+    - 로컬은 `pull_site_data.mjs`(배포본 받기, 키 불필요) · 수집 · `--sample` 중 하나로 데이터를 만든다. 테스트는 실데이터 표본(`tests/fixtures/places_live.json` · `meta.json`, 2026-12-01 11:10 기준)을 쓰고, 지오 자산이나 정규화가 바뀌면 표본을 다시 받는다.
+    - 이미 커밋된 데이터(57db87f · b5f87be · ffd02d5 · 722e43f)는 히스토리에 그대로 둔다(지우려면 강제 푸시가 필요하다).
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 
@@ -282,7 +295,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 2. **[1.1] 허브 티커 스포일러** — "현재 가장 붐비는 곳"이나 장소별 혼잡도 노출이 MAX/MIN 라운드의 정답 힌트가 될 수 있다. 구현한 기본안: 장소별 값 없이 갱신 시각과 등급별 장소 수만 보인다(`hub.js`).
 3. **[1.5] 같은 구역 재도전** — 룰·타깃도 다시 뽑는지(직전 판에 공개된 수치로 답이 보일 수 있다). 구현한 기본안: 같은 멤버로 룰·타깃만 새로 뽑고, 그 판에는 다시 뽑기가 없다(`hotspotGame.js`).
 4. **[1.3] 겹치는 장소** — 다른 장소를 품은 영역(관광특구 등 16쌍)을 품긴 장소와 한 구역에 같이 넣을지. 가까운 순으로 뽑으면 대개 함께 들어오고, 그러면 MAX 라운드에서 큰 영역이 유리하다. 구현한 기본안: 같이 넣는다(결과는 데이터가 정한다).
-5. **[1.2] 데이터 자동 갱신 방식** — GitHub 예약 실행이 이 저장소에서 거의 돌지 않는다(9장 워크플로). 지금: 크론 `:14·:29·:44·:59`(사용자 지정) + 수동 갱신. 대안: (1) 외부 크론 서비스(cron-job.org 등)가 `workflow_dispatch` API를 부른다 — 이 저장소 Actions 권한만 있는 토큰이 필요하고 가장 확실하다. (2) 환경(Environment) 대기 타이머로 실행이 끝날 때마다 다음 실행을 스스로 부른다(`GITHUB_TOKEN`의 `workflow_dispatch`는 새 실행을 만든다) — 토큰·외부 서비스가 필요 없지만 Deployments 기록이 쌓이고 연쇄가 끊기면 수동으로 다시 잇는다. (3) 러너 상시 루프 — 러너를 24시간 붙잡아 권하지 않는다. 2026-12-01 사용자: "일단 이번에는 수동으로", 크론은 1분 전으로.
+5. **[1.2] 데이터 자동 갱신 방식** — GitHub 예약 실행이 이 저장소에서 거의 돌지 않는다(9장 배포 워크플로). 지금: 크론 `:14·:29·:44·:59`(사용자 지정) + 수동 갱신(Actions → `deploy` → Run workflow). 대안: (1) 외부 크론 서비스(cron-job.org 등)가 `deploy.yml`의 `workflow_dispatch` API를 부른다 — 이 저장소 Actions 권한만 있는 토큰이 필요하고 가장 확실하다. 이때 수동 실행과 달리 `--only-new-slot`으로 돌도록 dispatch 입력을 더한다. (2) 환경(Environment) 대기 타이머로 실행이 끝날 때마다 다음 실행을 스스로 부른다(`GITHUB_TOKEN`의 `workflow_dispatch`는 새 실행을 만든다) — 토큰·외부 서비스가 필요 없지만 Deployments 기록이 쌓이고 연쇄가 끊기면 수동으로 다시 잇는다. (3) 러너 상시 루프 — 러너를 24시간 붙잡아 권하지 않는다. 2026-12-01 사용자: "일단 이번에는 수동으로", 크론은 1분 전으로.
 
 ## 13. Phase 2 · 3 메모 (지금 만들지 않지만 막지도 않는다)
 

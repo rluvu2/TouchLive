@@ -6,7 +6,7 @@
 import { ASSET_BASE, DATA_BASE } from '../config.js';
 
 export class StaticJsonAdapter {
-  /** 실시간 데이터는 캐시를 재검증해서 크론 갱신을 바로 본다. @param {string} name */
+  /** 실시간 데이터는 브라우저 캐시를 늘 재검증한다(새 배포를 놓치지 않게). @param {string} name */
   loadData(name) {
     return getJson(`${DATA_BASE}${name}.json`, 'no-cache');
   }
