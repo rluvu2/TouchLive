@@ -552,6 +552,7 @@ body.hub {
    - 무대(.game)는 늘 가로다. 브라우저가 세로면 landscapeStage.js가 무대를 90° 돌린다.
      그래서 아래에서는 미디어 쿼리 대신 무대 클래스(.is-short 등)로 크기별 스타일을 건다.
    - 무대 안 요소는 fixed가 아니라 absolute로 둔다(돌아간 무대를 기준으로 배치되게).
+   - 글씨는 테이블 가운데 놓인 폰을 둘러앉아 보는 크기다(해석 결정 #17).
    ============================================================ */
 html.play,
 body.play {
@@ -582,7 +583,7 @@ body.play {
   place-items: center;
   height: 100%;
   color: var(--text-dim);
-  font: 600 14px var(--font-mono);
+  font: 600 16px var(--font-mono);
   letter-spacing: 0.1em;
 }
 
@@ -657,9 +658,9 @@ body.play {
 
 .area.is-taken {
   fill: var(--c);
-  fill-opacity: 0.2;
+  fill-opacity: 0.22;
   stroke: var(--c);
-  stroke-width: 2;
+  stroke-width: 2.5;
 }
 
 .area-dot {
@@ -708,19 +709,20 @@ body.play {
 }
 
 .map-leaders line {
-  stroke: rgba(185, 215, 255, 0.5);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
+  stroke: rgba(185, 215, 255, 0.55);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
 }
 
 .map-leaders circle {
-  fill: rgba(200, 225, 255, 0.85);
+  fill: rgba(200, 225, 255, 0.9);
 }
 
 .map-root[data-mode='reveal'] .map-leaders {
   opacity: 0.4;
 }
 
+/* ── 마커 — 크기는 svgMapCropRenderer.js의 MARKER_BOX와 맞춘다 ── */
 .map-markers {
   position: absolute;
   inset: 0;
@@ -745,14 +747,14 @@ body.play {
 
 .marker-ring {
   position: absolute;
-  left: -13px;
-  top: -13px;
-  width: 26px;
-  height: 26px;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 2px solid rgba(225, 238, 255, 0.9);
-  background: rgba(11, 15, 25, 0.7);
-  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.55), 0 0 12px rgba(120, 200, 255, 0.35);
+  border: 3px solid rgba(235, 244, 255, 0.95);
+  background: rgba(11, 15, 25, 0.75);
+  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.6), 0 0 14px rgba(120, 200, 255, 0.4);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -761,30 +763,34 @@ body.play {
   position: absolute;
   inset: 6px;
   border-radius: 50%;
-  background: rgba(225, 238, 255, 0.9);
+  background: rgba(235, 244, 255, 0.95);
   transition: background-color 0.15s;
 }
 
+/* 멀리서도 읽히게: 굵은 글씨 + 어두운 바탕 */
 .marker-label {
   position: absolute;
   left: 50%;
-  top: 15px;
+  top: 18px;
   transform: translateX(-50%);
   width: max-content;
-  max-width: 94px;
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 700;
+  max-width: 122px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(5, 8, 15, 0.84);
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.28);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
   line-height: 1.2;
   text-align: center;
-  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.95), 0 0 2px #000;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
 .marker.is-taken .marker-ring {
   border-color: var(--c);
-  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.55), 0 0 18px var(--c);
+  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.6), 0 0 20px var(--c);
 }
 
 .marker.is-taken .marker-ring::after {
@@ -793,18 +799,19 @@ body.play {
 
 .marker.is-taken .marker-label {
   color: var(--c);
+  box-shadow: 0 0 0 2px var(--c);
 }
 
 .marker-tag {
   position: absolute;
   left: 50%;
-  bottom: 17px;
+  bottom: 21px;
   transform: translate(-50%, 4px);
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--c, var(--text));
   color: var(--bg);
-  font: 800 12px var(--font-mono);
+  font: 900 14px var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   opacity: 0;
@@ -818,7 +825,7 @@ body.play {
 
 .marker.is-picked .marker-ring {
   border-color: var(--c);
-  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.55), 0 0 22px var(--c);
+  box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.6), 0 0 24px var(--c);
 }
 
 .marker.is-picked .marker-ring::after {
@@ -836,22 +843,23 @@ body.play {
 
 .marker.is-loser .marker-tag {
   background: var(--loser);
-  color: #fff;
+  color: #ffffff;
 }
 
 @keyframes loser-pulse {
   50% {
-    box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.55), 0 0 30px var(--loser);
+    box-shadow: 0 0 0 3px rgba(11, 15, 25, 0.6), 0 0 32px var(--loser);
     transform: scale(1.18);
   }
 }
 
-/* 자리가 모자란 화면(낮은 가로 화면 + 장소 많음): 작은 마커 */
+/* 자리가 모자랄 때: 한 단계 작은 마커(MARKER_BOX_DENSE) */
 .map-root.is-dense .marker-ring {
-  left: -11px;
-  top: -11px;
-  width: 22px;
-  height: 22px;
+  left: -12px;
+  top: -12px;
+  width: 24px;
+  height: 24px;
+  border-width: 2.5px;
 }
 
 .map-root.is-dense .marker-ring::after {
@@ -859,9 +867,11 @@ body.play {
 }
 
 .map-root.is-dense .marker-label {
-  top: 13px;
-  max-width: 82px;
-  font-size: 10.5px;
+  top: 14px;
+  max-width: 104px;
+  padding: 1px 5px;
+  font-size: 14px;
+  line-height: 1.15;
 }
 
 /* 발표(5명 이상): 지도 마커는 고리 + 순위만 — 이름·값은 결과 카드에 */
@@ -886,8 +896,8 @@ body.play {
 }
 
 .hud-lines line {
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
   opacity: 0.85;
 }
 
@@ -971,11 +981,11 @@ body.play {
 .gauge-track,
 .gauge-fill {
   fill: none;
-  stroke-width: 5;
+  stroke-width: 6;
 }
 
 .gauge-track {
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.12);
 }
 
 .gauge-fill {
@@ -987,18 +997,18 @@ body.play {
 .reticle-tag {
   position: absolute;
   left: 30px;
-  top: -46px;
-  font: 800 12px var(--font-mono);
-  text-shadow: 0 0 4px #000;
+  top: -48px;
+  font: 900 14px var(--font-mono);
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
 }
 
 .reticle-locked {
   position: absolute;
   left: 50%;
-  top: 50px;
+  top: 52px;
   transform: translateX(-50%);
-  font: 900 12px var(--font-mono);
-  letter-spacing: 0.22em;
+  font: 900 15px var(--font-mono);
+  letter-spacing: 0.2em;
   text-shadow: 0 0 6px #000;
   opacity: 0;
 }
@@ -1022,21 +1032,21 @@ body.play {
   top: 0;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
+  gap: 8px;
+  padding: 7px 14px;
   border-radius: 999px;
-  border: 1.5px solid var(--c);
-  background: rgba(9, 13, 22, 0.92);
+  border: 2px solid var(--c);
+  background: rgba(7, 10, 18, 0.94);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 800;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 900;
   white-space: nowrap;
 }
 
 .bubble-dot {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--c);
   box-shadow: 0 0 8px var(--c);
@@ -1085,13 +1095,13 @@ body.play {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--panel);
   text-decoration: none;
-  font-size: 18px;
+  font-size: 21px;
   cursor: pointer;
 }
 
@@ -1107,24 +1117,29 @@ body.play {
   box-shadow: 0 0 24px rgba(245, 158, 11, 0.1);
 }
 
+.question-banner .rule-badge {
+  font-size: 15px;
+  padding: 4px 10px;
+}
+
 .question-text {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.35;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.25;
 }
 
 .reroll-btn {
   flex: none;
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.06);
-  font-size: 12px;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -1153,7 +1168,7 @@ body.play {
   border-radius: 10px;
   border: 1px solid var(--line-strong);
   background: var(--panel);
-  font: 700 12px var(--font-mono);
+  font: 700 13px var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -1200,7 +1215,8 @@ body.play {
   border: 1px solid var(--line);
   background: rgba(11, 15, 25, 0.85);
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 800;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -1208,7 +1224,7 @@ body.play {
 }
 
 .game[data-phase='pick'] .hint {
-  color: var(--text);
+  color: #ffffff;
 }
 
 /* ── 겹쳐 뜨는 화면 ── */
@@ -1243,21 +1259,21 @@ body.play {
   gap: 8px;
   margin: 0 0 12px;
   color: var(--amber);
-  font: 800 13px var(--font-mono);
+  font: 900 15px var(--font-mono);
   letter-spacing: 0.16em;
 }
 
 .reels {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .reel {
   position: relative;
-  height: 56px;
+  height: 64px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--bg-deep);
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1279,11 +1295,11 @@ body.play {
 .reel-item {
   display: grid;
   place-items: center;
-  height: 56px;
+  height: 64px;
   padding: 0 10px;
   overflow: hidden;
   color: var(--led);
-  font: 800 15px var(--font-mono);
+  font: 900 20px var(--font-mono);
   white-space: nowrap;
   text-overflow: ellipsis;
   text-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
@@ -1296,8 +1312,9 @@ body.play {
 
 .roulette-caption {
   margin: 12px 0 0;
-  color: var(--text-dim);
-  font-size: 13px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
 }
 
 /* 락온 */
@@ -1374,13 +1391,13 @@ body.play {
   gap: 8px;
   margin: 0;
   color: var(--text-dim);
-  font: 800 12px var(--font-mono);
-  letter-spacing: 0.16em;
+  font: 800 13px var(--font-mono);
+  letter-spacing: 0.14em;
 }
 
 .result-title {
-  margin: 8px 0 4px;
-  font-size: 19px;
+  margin: 6px 0 2px;
+  font-size: 21px;
   font-weight: 900;
 }
 
@@ -1388,7 +1405,7 @@ body.play {
 .result-sample {
   margin: 0;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .result-sample {
@@ -1415,14 +1432,14 @@ body.play {
 .rank-card {
   position: relative;
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) auto;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
   grid-template-areas: 'badge main value';
   align-items: center;
   gap: 4px 10px;
   padding: 10px 12px 10px 10px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--c);
+  border-left: 5px solid var(--c);
   background: rgba(255, 255, 255, 0.03);
 }
 
@@ -1434,14 +1451,14 @@ body.play {
 
 .rank-badge {
   grid-area: badge;
-  font: 900 15px / 1.15 var(--font-mono);
+  font: 900 18px / 1.15 var(--font-mono);
   text-align: center;
 }
 
 .rank-badge small {
   display: block;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
 }
 
@@ -1453,7 +1470,7 @@ body.play {
 .rank-card.is-last {
   border-color: rgba(239, 68, 68, 0.55);
   border-left-color: var(--loser);
-  background: rgba(239, 68, 68, 0.1);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .rank-card.is-last .rank-badge,
@@ -1473,10 +1490,10 @@ body.play {
 .rank-place {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 900;
 }
 
 .rank-name {
@@ -1486,17 +1503,17 @@ body.play {
 
 .rank-chip {
   flex: none;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 6px;
   background: var(--c);
   color: var(--bg);
-  font: 900 11px var(--font-mono);
+  font: 900 13px var(--font-mono);
 }
 
 .rank-sub {
   margin-top: 2px;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
@@ -1508,7 +1525,7 @@ body.play {
 
 .led {
   color: var(--led);
-  font: 900 20px var(--font-mono);
+  font: 900 26px var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
 }
@@ -1516,14 +1533,14 @@ body.play {
 .rank-value small {
   margin-left: 2px;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .rank-diff,
 .rank-note {
   color: var(--amber);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .rank-note {
@@ -1533,13 +1550,13 @@ body.play {
 .rank-stamp {
   position: absolute;
   right: 10px;
-  top: -10px;
+  top: -12px;
   padding: 2px 10px;
   border-radius: 8px;
   border: 2px solid var(--loser);
   background: var(--panel-solid);
   color: var(--loser);
-  font: 900 14px var(--font-mono);
+  font: 900 16px var(--font-mono);
   letter-spacing: 0.1em;
   transform: rotate(-6deg) scale(0);
   transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -1569,11 +1586,19 @@ body.play {
   gap: 8px;
 }
 
+.result-actions .btn {
+  min-height: 48px;
+  padding: 4px 10px;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: center;
+}
+
 .result-actions .btn-primary {
   grid-column: 1 / -1;
 }
 
-/* ── 높이가 낮은 무대(대부분의 폰 가로 화면): HUD와 결과 패널을 촘촘하게 ── */
+/* ── 높이가 낮은 무대(대부분의 폰 가로 화면): 여백만 줄이고 글씨는 그대로 ── */
 .game.is-short .hud-top {
   gap: 8px;
   padding-top: calc(var(--sa-top) + 6px);
@@ -1581,14 +1606,8 @@ body.play {
 }
 
 .game.is-short .icon-btn {
-  width: 36px;
-  height: 36px;
-  font-size: 16px;
-}
-
-.game.is-short .telemetry {
-  padding: 5px 9px;
-  font-size: 11px;
+  width: 42px;
+  height: 42px;
 }
 
 .game.is-short .question-banner {
@@ -1596,11 +1615,11 @@ body.play {
 }
 
 .game.is-short .question-text {
-  font-size: 14px;
+  font-size: 18px;
 }
 
 .game.is-short .reroll-btn {
-  min-height: 32px;
+  min-height: 36px;
 }
 
 .game.is-short .hud-bottom {
@@ -1610,7 +1629,6 @@ body.play {
 
 .game.is-short .hint {
   padding: 5px 12px;
-  font-size: 12px;
 }
 
 .game.is-short .lock-flash span {
@@ -1623,7 +1641,7 @@ body.play {
 
 .game.is-short .result-title {
   margin-top: 4px;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .game.is-short .result-note {
@@ -1639,10 +1657,6 @@ body.play {
   padding: 7px 10px 7px 8px;
 }
 
-.game.is-short .led {
-  font-size: 18px;
-}
-
 .game.is-short .result-actions {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -1653,11 +1667,8 @@ body.play {
 }
 
 .game.is-short .result-actions .btn {
-  min-height: 44px;
-  padding: 4px 8px;
-  font-size: 12px;
-  line-height: 1.25;
-  text-align: center;
+  min-height: 46px;
+  font-size: 13px;
 }
 
 /* ── 오류 ── */
@@ -1674,13 +1685,14 @@ body.play {
 .fatal-title {
   margin: 0;
   color: var(--amber);
-  font: 900 16px var(--font-mono);
+  font: 900 18px var(--font-mono);
   letter-spacing: 0.1em;
 }
 
 .fatal-msg {
   margin: 0;
   color: var(--text-dim);
+  font-size: 16px;
 }
 
 .fatal-actions {

@@ -32,8 +32,8 @@ const META = 'meta';
 const GEO_ASSET = 'seoul_places.geo.json';
 const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시간
 const LOCK_FLASH_MS = 800;
-const SNAP_HYSTERESIS_PX = 14;
-const PIN_HIT_PX = 26;
+const SNAP_HYSTERESIS_PX = 16;
+const PIN_HIT_PX = 30;
 const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로
 const DECOYS = 10;
 

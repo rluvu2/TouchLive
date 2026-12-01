@@ -3,6 +3,7 @@
  * svg_map_crop 렌더러(해석 결정 #4) — 121곳 영역 폴리곤으로 서울 지도를 그리고 추첨 구역으로 확대한다.
  * - 무대 좌표(가로 무대 기준 px, landscapeStage.js) ↔ 지도 좌표 변환을 함수로 넘겨준다. 엔진은 지도 좌표만 안다(CLAUDE.md 4장).
  *   무대가 90° 돌아가 있을 수 있으므로 getBoundingClientRect를 쓰지 않는다.
+ * - 글씨는 테이블 가운데 놓인 폰을 둘러앉아 보는 크기다(해석 결정 #17) — 마커 상자도 그 크기로 잡는다.
  * - 붙어 있는 장소는 마커를 벌려 그리고 실제 위치와 지시선으로 잇는다. 스냅 대상은 이 표시 위치다(해석 결정 #12).
  * - 게임 규칙은 판단하지 않는다. 값(metricValue)은 reveal() 이후에만 그린다.
  */
@@ -20,10 +21,11 @@ import { formatCount } from './format.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ZOOM_MS = 900;
 /** 마커가 차지하는 상자(px) — 이보다 가까우면 벌린다. top = 기준점(고리 중심) 위로 차지하는 높이 */
-const MARKER_BOX = Object.freeze({ w: 96, h: 58, top: 14 }); // 선택 중: 고리 + 이름(두 줄까지)
-const MARKER_BOX_REVEAL = Object.freeze({ w: 136, h: 84, top: 40 }); // 발표: 위에 값 태그까지
-const MARKER_BOX_COMPACT = Object.freeze({ w: 58, h: 52, top: 38 }); // 발표(5명 이상): 고리 + 순위만
-const MARKER_BOX_DENSE = Object.freeze({ w: 84, h: 50, top: 12 }); // 선택 중인데 자리가 모자랄 때(낮은 가로 화면): 작은 마커
+// CSS의 마커 크기(control-room.css '마커')와 맞춘다.
+const MARKER_BOX = Object.freeze({ w: 128, h: 74, top: 16 }); // 선택 중: 고리 30px + 이름 15px 두 줄까지
+const MARKER_BOX_REVEAL = Object.freeze({ w: 156, h: 106, top: 48 }); // 발표: 위에 값 태그까지
+const MARKER_BOX_COMPACT = Object.freeze({ w: 66, h: 66, top: 48 }); // 발표(5명 이상): 고리 + 순위만
+const MARKER_BOX_DENSE = Object.freeze({ w: 108, h: 62, top: 13 }); // 선택 중인데 자리가 모자랄 때: 한 단계 작은 마커(이름 14px)
 const REVEAL_FULL_MAX = 4; // 이보다 많이 찍으면 지도 마커는 순위만 보인다(이름·값은 결과 카드에)
 const EDGE_PAD_PX = 6;
 const INSET_GAP_PX = 6; // 게임이 HUD 경계에서 띄워 준 여백(measureInsets의 +6)
@@ -320,7 +322,7 @@ export class SvgMapCropRenderer {
       return (Math.floor((r.maxX - r.minX) / b.w) + 1) * (Math.floor((r.maxY - r.minY) / b.h) + 1);
     };
     let box = !focus ? MARKER_BOX : focus.size > REVEAL_FULL_MAX ? MARKER_BOX_COMPACT : MARKER_BOX_REVEAL;
-    const dense = !focus && capacity(box) < list.length; // 칸이 모자라면 작은 마커로
+    const dense = !focus && capacity(box) < list.length; // 칸이 모자라면 한 단계 작은 마커로
     if (dense) box = MARKER_BOX_DENSE;
     this.root.classList.toggle('is-dense', dense);
     const { minX, maxX, minY, maxY } = this.markerRange(box);
