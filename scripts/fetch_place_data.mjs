@@ -3,7 +3,9 @@
 // - 실데이터에는 SEOUL_API_KEY가 필요하다. 공개 sample 키는 어떤 장소를 요청해도 광화문·덕수궁만 돌려줘서 쓰지 않는다.
 // - 응답의 장소 코드가 요청과 같은지 확인하고, 검증을 통과해야만 쓴다. 키 없음·API 오류·검증 실패면 기존 JSON을 그대로 둔다.
 // - --sample: 키 없이 개발할 때 쓰는 샘플(임의 값, source "sample")을 만든다. 실데이터를 덮으려면 --force도 준다.
-// 사용: node --env-file-if-exists=.env scripts/fetch_place_data.mjs
+// - --only-new-slot: 예약 실행용. 한 곳만 먼저 받아 원천 기준 시각이 저장된 데이터보다 새 15분 구간(0·15·30·45분)에
+//   들어섰을 때만 121곳을 받는다. 크론은 5분마다 시도하지만 수집·커밋은 15분 구간마다 한 번이다(CLAUDE.md 9장).
+// 사용: node --env-file-if-exists=.env scripts/fetch_place_data.mjs [--only-new-slot]
 //       node scripts/fetch_place_data.mjs --sample [--force]
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -22,6 +24,7 @@ const CONCURRENCY = 4;
 const TIMEOUT_MS = 15_000;
 const RETRIES = 1;
 const MIN_VALID_RATIO = 0.9; // 이보다 적게 모이면 쓰지 않는다
+const REFRESH_SLOT_MIN = 15; // 데이터는 15분 구간(0·15·30·45분)마다 한 번 받는다
 
 export const CARTRIDGE_HEAD = Object.freeze({
   id: 'hotspot',
@@ -48,6 +51,18 @@ const isKstIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}
 export function kstToIso(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(s ?? '').trim());
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? '00'}+09:00` : null;
+}
+
+/**
+ * 예약 실행에서 121곳을 다시 받아야 하는가 — 원천의 최신 기준 시각이 저장된 데이터보다
+ * 새 15분 구간(0·15·30·45분)에 들어섰을 때만 받는다. 늦게 받아 07:10이 저장됐어도 다음은 07:15 구간에서 받으므로
+ * 갱신 시각이 다시 15분 단위로 맞춰진다. 저장된 시각이나 원천 시각을 알 수 없으면 받는다(안전한 쪽).
+ * @param {unknown} storedIso 저장된 updatedAt @param {unknown} latestIso 원천 기준 시각 @param {number} [slotMin]
+ */
+export function needsRefresh(storedIso, latestIso, slotMin = REFRESH_SLOT_MIN) {
+  if (!isKstIso(storedIso) || !isKstIso(latestIso)) return true;
+  const slot = (/** @type {unknown} */ iso) => Math.floor(Date.parse(String(iso)) / (slotMin * 60_000));
+  return slot(latestIso) > slot(storedIso);
 }
 
 /**
@@ -266,31 +281,42 @@ async function mapLimit(items, limit, fn) {
 }
 
 /**
- * 121곳 수집. 키는 URL에만 쓰고 어떤 로그에도 남기지 않는다.
+ * 한 곳 받기(타임아웃 + 재시도). 키는 URL에만 쓰고 어떤 로그에도 남기지 않는다.
+ * fatal은 인증키 오류처럼 나머지 요청도 소용없는 경우다.
+ * @param {PlaceRef} place @param {string} key @param {() => boolean} [stopped] 다른 요청이 fatal을 만났으면 true
+ * @returns {Promise<{ place: PlaceRef, node: Record<string, any> | null, error: string, fatal: string }>}
+ */
+async function fetchPlace(place, key, stopped = () => false) {
+  const url = `${API_BASE}/${encodeURIComponent(key)}/json/${SERVICE}/1/5/${encodeURIComponent(place.name)}`;
+  let error = '중단';
+  for (let attempt = 0; attempt <= RETRIES && !stopped(); attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { row, code, message } = parseResponse(await res.text());
+      if (code === 'INFO-100') {
+        const fatal = `인증키 오류(${code}): ${message}`;
+        return { place, node: null, error: fatal, fatal };
+      }
+      if (!row) throw new Error(`데이터 없음(${code || '코드 없음'} ${message})`.trim());
+      return { place, node: normalizeRow(place, row), error: '', fatal: '' };
+    } catch (e) {
+      error = e instanceof Error ? (e.name === 'TimeoutError' ? '시간 초과' : e.message) : String(e);
+    }
+  }
+  return { place, node: null, error, fatal: '' };
+}
+
+/**
+ * 121곳 수집(동시 요청 수 제한). 인증키 오류를 만나면 나머지 요청을 멈춘다.
  * @param {PlaceRef[]} places @param {string} key
  */
 async function collectLive(places, key) {
   let fatal = '';
   const results = await mapLimit(places, CONCURRENCY, async (place) => {
-    if (fatal) return { place, node: null, error: '중단' };
-    const url = `${API_BASE}/${encodeURIComponent(key)}/json/${SERVICE}/1/5/${encodeURIComponent(place.name)}`;
-    let error = '';
-    for (let attempt = 0; attempt <= RETRIES && !fatal; attempt++) {
-      try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const { row, code, message } = parseResponse(await res.text());
-        if (code === 'INFO-100') {
-          fatal = `인증키 오류(${code}): ${message}`;
-          break;
-        }
-        if (!row) throw new Error(`데이터 없음(${code || '코드 없음'} ${message})`.trim());
-        return { place, node: normalizeRow(place, row), error: '' };
-      } catch (e) {
-        error = e instanceof Error ? (e.name === 'TimeoutError' ? '시간 초과' : e.message) : String(e);
-      }
-    }
-    return { place, node: null, error: fatal || error };
+    const r = await fetchPlace(place, key, () => fatal !== '');
+    if (r.fatal) fatal = r.fatal;
+    return r;
   });
   return { results, fatal };
 }
@@ -325,6 +351,24 @@ async function main() {
     const msg = 'SEOUL_API_KEY가 없어 수집을 건너뛴다. 기존 JSON을 그대로 둔다(공개 sample 키는 광화문·덕수궁 한 곳만 돌려줘서 쓰지 않는다).';
     console.warn(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : msg);
     return;
+  }
+
+  // 예약 실행: 새 15분 구간 데이터가 나왔는지 한 곳만 먼저 본다 — 아직이면 121곳을 부르지 않는다.
+  if (args.has('--only-new-slot')) {
+    const stored = readJsonSafe(FILES.meta);
+    if (stored?.source === 'live') {
+      const probe = await fetchPlace(places[0], key);
+      if (probe.fatal) {
+        console.error(`${probe.fatal} — 기존 JSON을 그대로 둔다.`);
+        process.exitCode = 1;
+        return;
+      }
+      if (probe.node && !needsRefresh(stored.updatedAt, probe.node.meta.ppltnTime)) {
+        console.log(`새 15분 구간 데이터가 아직 없다(원천 ${probe.node.meta.ppltnTime} · 저장 ${stored.updatedAt}) — 수집하지 않는다.`);
+        return;
+      }
+      if (!probe.node) console.warn(`확인용 ${places[0].id} ${places[0].name} 요청 실패(${probe.error}) — 121곳을 그대로 받는다.`);
+    }
   }
 
   const t0 = Date.now();

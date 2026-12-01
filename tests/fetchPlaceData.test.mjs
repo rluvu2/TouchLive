@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildOutputs, kstNowStamp, kstToIso, makeSampleNodes, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
+import { buildOutputs, kstNowStamp, kstToIso, makeSampleNodes, needsRefresh, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
 
 // 실제 응답(공개 sample 키, 광화문·덕수궁)
 const fixture = readFileSync(new URL('./fixtures/citydata_ppltn_sample.json', import.meta.url), 'utf8');
@@ -66,4 +66,18 @@ test('유효 장소가 90% 미만이거나 목록 밖 장소가 있으면 검증
   assert.match(validateOutputs(buildOutputs(nodes.slice(0, 100), 'live', 121), placeIds).join(), /유효한 장소가 100곳뿐/);
   const stranger = [...nodes, { ...nodes[0], id: 'POI999' }];
   assert.match(validateOutputs(buildOutputs(stranger, 'live', 121), placeIds).join(), /POI999: 목록에 없는 장소/);
+});
+
+test('예약 실행은 새 15분 구간(0·15·30·45분) 데이터가 나왔을 때만 121곳을 받는다', () => {
+  const at = (/** @type {string} */ hm) => `2026-12-01T${hm}:00+09:00`;
+  assert.equal(needsRefresh(at('07:00'), at('07:00')), false);
+  assert.equal(needsRefresh(at('07:00'), at('07:10')), false); // 같은 07:00 구간
+  assert.equal(needsRefresh(at('07:00'), at('07:15')), true);
+  assert.equal(needsRefresh(at('07:10'), at('07:15')), true); // 늦게 받은 07:10도 다음은 07:15 구간에서 — 다시 15분 단위로
+  assert.equal(needsRefresh(at('07:15'), at('07:25')), false);
+  assert.equal(needsRefresh(at('07:45'), at('08:00')), true);
+  assert.equal(needsRefresh(at('07:30'), at('07:20')), false); // 원천이 더 오래됐으면 받지 않는다
+  assert.equal(needsRefresh('2026-11-30T23:50:00+09:00', '2026-12-01T00:00:00+09:00'), true); // 날짜가 바뀌어도
+  assert.equal(needsRefresh(null, at('07:00')), true); // 저장된 시각을 모르면 받는다
+  assert.equal(needsRefresh(at('07:00'), 'nope'), true); // 원천 시각을 모르면 받는다
 });
