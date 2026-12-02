@@ -12,19 +12,20 @@
 - **무엇**: 스마트폰 한 대를 테이블에 두고 여럿이 동시에 손가락을 올려, 조작할 수 없는 대한민국 실시간 공공데이터 수치로 승부를 가리는 파티 내기 웹게임. 꼴찌가 내기에 당첨된다.
 - **Phase 1 종목 — 서울 핫플 실시간 인구 내기(`hotspot`)**: 서울시가 실시간 인구를 공개하는 주요 121장소(관광특구·고궁·인구밀집지역·발달상권·공원) 가운데 한 구역을 확대해 보여 주고, 각자 장소를 찍어 지금 그곳의 실시간 인구로 승부한다.
 - **Phase 1 종목 2 — 서울 핫플 인구 구성 내기(`crowd-mix`, "누가 모였나")**: 같은 121곳·같은 지도·같은 진행에 판마다 지표(연령대·성별 비율)를 하나 더 뽑아, 지금 그곳에 모인 사람 중 그 무리의 비율로 승부한다. 동네 성격을 알면 조금 유리하다(해석 결정 #23).
+- **Phase 1 종목 3 — 서울 주유소 기름값 내기(`gas-sniper`)**: 서울 주유소 약 400곳(오피넷)을 같은 지도·같은 진행으로 찍고, 판마다 유종(휘발유·경유)을 하나 더 뽑아 지금 오피넷에 올라온 리터당 가격으로 승부한다. 상표·셀프·동네를 알면 조금 유리하다(해석 결정 #24).
 - **핵심 가치**: 결과는 앱이 아니라 공공데이터가 정한다. 그래서 판정은 결정론적이고 설명 가능해야 한다.
 - **톤**: "서울 실시간 관제센터 HUD"(승강장 LED 전광판 + 교통 관제 레이더). 흔한 다크 네온이나 단색 원 터치 이펙트(Chwazi류)는 쓰지 않는다.
-- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/` · `…/TouchLive/crowd-mix/`이다(해석 결정 #16).
+- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/` · `…/TouchLive/crowd-mix/` · `…/TouchLive/gas-sniper/`이다(해석 결정 #16).
 
 | Phase | 프론트엔드 | 호스팅 / 백엔드 | 데이터 | 산출물 |
 |---|---|---|---|---|
-| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages(Actions 배포) | Actions가 수집해 배포본에만 넣는 `public/data/*.json`(커밋하지 않음 · 서울시 실시간 도시데이터의 인구 · 연령대 · 성별 비율) | 허브 + 서울 핫플 실시간 인구 내기 + 인구 구성 내기 |
-| 2 | Vanilla JS + 게임별 렌더러 | + GCP Cloud Functions 프록시 | 온디맨드 실시간 API + 캐시 | 지하철 인구 내기(구 Phase 1) · CCTV · 따릉이 · 유가 · 기상 카트리지 |
+| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages(Actions 배포) | Actions가 수집해 배포본에만 넣는 `public/data/*.json`(커밋하지 않음 · 서울시 실시간 도시데이터의 인구 · 연령대 · 성별 비율 · 오피넷 서울 주유소 휘발유·경유 가격) | 허브 + 서울 핫플 실시간 인구 내기 + 인구 구성 내기 + 주유소 기름값 내기 |
+| 2 | Vanilla JS + 게임별 렌더러 | + GCP Cloud Functions 프록시 | 온디맨드 실시간 API + 캐시 | 지하철 인구 내기(구 Phase 1) · CCTV · 따릉이 · 기상 카트리지 |
 | 3 | Next.js(App Router) + TS + Tailwind | + GCP Functions LLM 에이전트 | LLM이 검증된 API 레지스트리에서 선택 | 자연어 → 즉석 내기 게임 |
 
 ## 2. 진행 현황과 작업 방식
 
-현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 같은 날 두 번째 종목 인구 구성 내기(`crowd-mix`, #23)를 더하면서 진행 흐름을 공용 `mapPickGame.js`로 옮겼다. 실데이터 121곳 수집, 단위 테스트 56개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375, 두 게임) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
+현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 같은 날 두 번째 종목 인구 구성 내기(`crowd-mix`, #23)를 더하면서 진행 흐름을 공용 `mapPickGame.js`로 옮겼고, 세 번째 종목 주유소 기름값 내기(`gas-sniper`, #24 — 오피넷 유가)를 같은 진행에 붙였다. 실데이터 121곳 · 주유소 394곳 수집, 단위 테스트 72개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
 
 - [x] **1.1 뼈대 & 관제센터 허브** — 읽을 곳: 명세 §3, §5.1 / 이 파일 4장(폴더 구조)
   `index.html`, `play.html`, `src/styles/control-room.css`, `src/pages/hub.js`. 라이브 티커, 종목 카드 그리드(PLAY NOW 서울 핫플 · COMING SOON 지하철·CCTV·따릉이·주유소·기상청 · PHASE 3 LABS), 출처 푸터.
@@ -48,6 +49,10 @@
   `crowd-mix/index.html`, `src/cartridges/crowd-mix/crowdMixGame.js`, 공용 진행 `src/cartridges/mapPickGame.js`(hotspotGame.js에서 옮김), 수집에 연령대·성별 비율 추가, 룰렛 릴 3칸, 허브 카드.
   완료 기준: 룰렛이 구역 · 지표 · 룰을 뽑고, 비율(%)로 판정·발표한다(동점은 그 무리 인구 추정). hotspot의 화면·문구·판정이 그대로다.
   상태: 구현, 단위 테스트, 헤드리스 점검(두 게임 · 세 화면 크기 · 손가락 3·4·8개, BLACKJACK 판 포함), 배포 완료(2026-12-02 — push 실행이 새 형식 데이터 121곳을 받아 배포했고, 배포 주소에서 두 게임을 한 판씩 헤드리스로 확인). 남음: 실기기 확인.
+- [ ] **1.7 세 번째 종목 — 서울 주유소 기름값 내기(`gas-sniper`)** — 읽을 곳: 이 파일 해석 결정 #24, 9장 '오피넷' / 사용자 요청(2026-12-02): "서울 - 경유, 휘발유로 진행해" · "이걸로 바로 게임 만들어줘 · 게임 방식을 hotspot을 참고해서"
+  `gas-sniper/index.html`, `src/cartridges/gas-sniper/gasSniperGame.js`, `scripts/fetch_gas_data.mjs`(→ `public/data/gas_live.json` · `gas_meta.json`), `data-src/seoul_boundary.json`(통계청 서울 경계), 공용 진행·렌더러에 게임별 데이터·점 노드 옵션, 배포 워크플로의 기름값 단계(Actions 캐시), 허브 카드.
+  완료 기준: 룰렛이 구역 · 유종 · 룰을 뽑고, 리터당 가격(원)으로 판정·발표한다(동점은 다른 유종 가격). 자동 갱신이 오피넷 반영 시각마다 한 번만 받고 하루 240건을 넘지 않는다. 배포 주소에서 동작한다.
+  상태: 구현, 단위 테스트(16개 추가), 실데이터 수집(서울 394곳 · 32건 · 1.7초), 상태 폴더·호출 장부 점검(호출 없이), 헤드리스 점검(844×390 손가락 3개 · 390×844 손가락 4개 · 동점 판 · 다음 판 버튼 · 허브 카드) 완료. 남음: Repository Secret `OPINET_API_KEY` 등록과 배포 확인, 실기기 확인.
 
 작업 방식:
 
@@ -63,14 +68,14 @@ Phase 1에는 빌드 단계가 없다(번들러·트랜스파일러·프레임�
 
 ```powershell
 # 로컬 서버 — file://로 열면 ES Module import와 fetch가 막힌다
-node scripts/dev-server.mjs           # 허브 http://localhost:8080/ · 게임 …/hotspot/ · …/crowd-mix/ · 폰은 출력되는 '같은 Wi-Fi' 주소로
+node scripts/dev-server.mjs           # 허브 http://localhost:8080/ · 게임 …/hotspot/ · …/crowd-mix/ · …/gas-sniper/ · 폰은 출력되는 '같은 Wi-Fi' 주소로
 node scripts/dev-server.mjs 8081      # 포트 변경
 
 # 장소 지도 데이터 생성 — 목록·영역 원본이 바뀔 때만 실행하고 결과를 커밋한다
 node scripts/build_place_geo.mjs "data-src/서울시 주요 121장소 목록.xlsx" "data-src/서울시 주요 121장소 영역.zip"
 
-# 실시간 인구 데이터(public/data)는 커밋하지 않는다(해석 결정 #18) — 새로 받은 저장소는 아래 셋 중 하나로 만든다
-# 배포된 사이트의 데이터 받기 — 키 없이 실데이터로 개발할 때
+# 실시간 데이터(public/data)는 커밋하지 않는다(해석 결정 #18) — 새로 받은 저장소는 아래 셋 중 하나로 만든다
+# 배포된 사이트의 데이터 받기(실시간 인구 + 기름값) — 키 없이 실데이터로 개발할 때
 node scripts/pull_site_data.mjs
 
 # 실시간 인구 수집 — 키는 .env에서 읽는다(파일이 없거나 값이 비면 기존 JSON 유지)
@@ -80,6 +85,11 @@ node --env-file-if-exists=.env scripts/fetch_place_data.mjs --only-new-slot
 
 # 개발용 샘플(임의 값, 화면에 SAMPLE 표시) — 지금 데이터가 실데이터면 --force가 있어야 덮는다
 node scripts/fetch_place_data.mjs --sample
+
+# 기름값(오피넷) 수집 — 키는 .env의 OPINET_API_KEY. 무료 키는 하루 300건이고 한 번에 32건을 쓴다(9장 '기름값 수집')
+node --env-file-if-exists=.env scripts/fetch_gas_data.mjs
+# 개발용 기름값 샘플(서울 안 임의 위치 · 임의 가격, SAMPLE 표시)
+node scripts/fetch_gas_data.mjs --sample
 
 # 엔진 단위 테스트 (tests/*.test.mjs)
 node --test
@@ -96,7 +106,7 @@ node --test
 Phase 3에서 코어를 다시 짜지 않는 것이 목표다. 새 코드를 쓰기 전에 아래 중 어디에 속하는지부터 정한다.
 
 ```
-hotspot/index.html · crowd-mix/index.html  (<html data-game="<id>">, 게임 주소 …/TouchLive/<id>/)
+hotspot/index.html · crowd-mix/index.html · gas-sniper/index.html  (<html data-game="<id>">, 게임 주소 …/TouchLive/<id>/)
  └─ src/pages/play.js → src/cartridges/<id>/<id>Game.js   이 게임의 룰·문구(MapPickSpec)
      └─ src/cartridges/mapPickGame.js   공용 조립 + 상태 머신 (룰렛 → 선택 → 락온 → 발표)
          ├─ src/adapters/    데이터 로드 (Phase 1 StaticJsonAdapter → Phase 2 LiveApiAdapter)
@@ -107,21 +117,22 @@ hotspot/index.html · crowd-mix/index.html  (<html data-game="<id>">, 게임 주
 Phase 1 기본 폴더 구조다(명세 §8 트리는 지하철 기준이다). 스프린트에서 파일을 더할 수 있다.
 
 ```
-index.html(메인) · hotspot/index.html · crowd-mix/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
-.github/workflows/deploy.yml             사이트 배포 + 실시간 인구 갱신(데이터는 배포본에만) · 자동 갱신은 GAS 트리거가 부른다
-data-src/                                장소 목록 xlsx · 영역 zip 원본 (지도 데이터 재생성용)
+index.html(메인) · hotspot/index.html · crowd-mix/index.html · gas-sniper/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
+.github/workflows/deploy.yml             사이트 배포 + 실시간 인구 · 기름값 갱신(데이터는 배포본에만) · 자동 갱신은 GAS 트리거가 부른다
+data-src/                                장소 목록 xlsx · 영역 zip 원본 (지도 데이터 재생성용) · seoul_boundary.json(서울 경계 — 기름값 수집이 서울 밖 주유소를 뺄 때)
 docs/TOUCH_LIVE_SPEC.md
 public/assets/seoul_places.geo.json      121곳 영역 폴리곤 + 대표점 (지도 좌표, 정적) · favicon.svg
-public/data/places_live.json · meta.json 실시간 인구 · 연령대 · 성별 비율 — 두 게임이 같이 쓴다 (배포 워크플로가 만든다 · 커밋 제외)
-scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · pull_site_data.mjs · gas/deploy_trigger.gs(GAS 트리거)
+public/data/places_live.json · meta.json 실시간 인구 · 연령대 · 성별 비율 — hotspot · crowd-mix가 같이 쓴다 (배포 워크플로가 만든다 · 커밋 제외)
+public/data/gas_live.json · gas_meta.json 서울 주유소 휘발유·경유 가격 — gas-sniper (배포 워크플로가 만든다 · 커밋 제외)
+scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · fetch_gas_data.mjs · pull_site_data.mjs · gas/deploy_trigger.gs(GAS 트리거 — gas는 Google Apps Script)
 src/config.js                            경로 설정 한 곳 (해석 결정 #1)
 src/styles/control-room.css
 src/pages/  hub.js · play.js · screenWakeLock.js   페이지 진입점 · 화면 꺼짐 방지
 src/adapters/  dataAdapter.js · staticJsonAdapter.js
 src/engine/  types.js · rules.js · touchController.js · rouletteEngine.js · scoringEngine.js
 src/renderers/  landscapeStage.js · svgMapCropRenderer.js · hud.js · rouletteView.js · resultView.js · format.js
-src/cartridges/  registry.js · mapPickGame.js(공용 진행) · hotspot/hotspotGame.js · crowd-mix/crowdMixGame.js
-tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 · 실데이터 표본(places_live · meta)
+src/cartridges/  registry.js · mapPickGame.js(공용 진행) · hotspot/hotspotGame.js · crowd-mix/crowdMixGame.js · gas-sniper/gasSniperGame.js
+tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(citydata_ppltn · 오피넷 반경 검색) · 실데이터 표본(places_live · meta · gas_live · gas_meta)
 ```
 
 - **`engine/`** — 프레임워크 비종속 순수 ESM + JSDoc.
@@ -132,7 +143,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - **`renderers/`** — `rendererType`별 플러그인. 엔진이 낸 상태를 그리기만 하고 게임 규칙은 판단하지 않는다. 조준선·레이더 파동·말풍선·락온 게이지는 공용 HUD 모듈(`hud.js`)에 둔다.
 - **`adapters/`** — 게임 코드는 `dataAdapter.js` 인터페이스에만 의존한다. 어떤 어댑터를 쓸지는 한 곳에서만 정한다. Phase 2 전환은 어댑터 교체만으로 끝나야 한다(게임 코드 수정 0줄).
 - **`cartridges/<id>/`** — 게임 전용 상수(섹터 정의 등)와 진입점. 새 종목은 카트리지 + (필요하면) 렌더러 추가로 끝나야 한다.
-  - 지도를 확대해 장소를 찍는 게임은 진행(상태 머신·입력·HUD·룰렛·발표)을 공용 `cartridges/mapPickGame.js`에 맡기고, 카트리지는 `MapPickSpec`만 넘긴다 — 고를 수 있는 장소(`places`) · 룰 뽑기(`drawRule`) · 판정 값(`score`) · 질문 · 룰렛 릴 · 결과 문구(해석 결정 #23).
+  - 지도를 확대해 장소를 찍는 게임은 진행(상태 머신·입력·HUD·룰렛·발표)을 공용 `cartridges/mapPickGame.js`에 맡기고, 카트리지는 `MapPickSpec`만 넘긴다 — 고를 수 있는 장소(`places`) · 룰 뽑기(`drawRule`) · 판정 값(`score`) · 질문 · 룰렛 릴 · 결과 문구(해석 결정 #23). 데이터가 places_live가 아니면 `dataset` · `metaDataset`, 구역 이름 규칙은 `zoneName`, 스캔 문구·오래된 데이터 기준은 `scanText` · `staleMs`로 준다(gas-sniper, #24).
+  - 지도는 늘 121곳 영역(지오 자산)을 그린다. 영역이 없는 노드(주유소)는 렌더러가 점으로 그리고 영역은 배경으로만 남는다(`SvgMapCropRenderer`의 `points`).
   - `ResultView`·`RouletteView`에는 게임 문구를 넣지 않는다. 제목·값 설명·카드 아랫줄·동점 설명(`ResultCopy`)과 릴(`ReelSpec[]`)은 카트리지가 준다. 값 표시는 단위로 정한다(`format.js` — `%`는 소수 한 자리, 차이는 `%p`).
 - **페이지** — 게임 페이지(`hotspot/index.html`)는 `<html data-game="hotspot">`로 카트리지를 정하고, `play.js`가 레지스트리(허용 목록)에서 찾아 동적 import한다. 쿼리 문자열로 임의 경로를 import하지 않는다. 예전 주소 `play.html?game=<id>`는 게임 주소로 보낸다. 새 종목은 `<id>/index.html`을 같은 모양으로 더한다.
 
@@ -140,9 +152,10 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 
 - 타입(`RendererType`, `WinConditionType`, `SpotNode`, `MapSector`, `GameCartridge`)은 JSDoc `@typedef`로 `src/engine/types.js` 한 곳에만 정의한다(`export {}`를 넣어 모듈로 만든다). 다른 파일은 `/** @typedef {import('../engine/types.js').GameCartridge} GameCartridge */`처럼 가져다 쓴다. Phase 3에서 그대로 TS `interface`가 된다.
 - `src/`의 모든 JS 파일 첫 줄에 `// @ts-check`를 둔다. 그래야 VS Code가 JSDoc 타입을 실제로 검사한다.
-- 필드명은 명세 스키마 그대로(camelCase). ID 규칙: 장소는 서울시 장소 코드 `AREA_CD` 그대로(예 `POI009`), 섹터 `sector_<이름>`(hotspot은 추첨 구역이라 `sector_<중심 AREA_CD>_<장소 수>`, 예 `sector_POI009_14`), 카트리지 `hotspot` · `subway` · `cctv-count` 같은 kebab-case.
+- 필드명은 명세 스키마 그대로(camelCase). ID 규칙: 장소는 서울시 장소 코드 `AREA_CD` 그대로(예 `POI009`), 주유소는 오피넷 주유소 코드 `UNI_ID` 그대로(예 `A0009974`), 섹터 `sector_<이름>`(hotspot은 추첨 구역이라 `sector_<중심 AREA_CD>_<장소 수>`, 예 `sector_POI009_14`), 카트리지 `hotspot` · `subway` · `cctv-count` 같은 kebab-case.
 - `svgX/svgY`, `MapSector.viewBox`, 영역 폴리곤은 모두 같은 지도 좌표계다(해석 결정 #10). 명세 필드명 `svgX/svgY`는 SVG 파일 좌표가 아니어도 그대로 쓴다.
 - `places_live.json`의 `SpotNode.meta`는 `PlaceMeta`(혼잡도 등급 · 인구 구간 · 2030 비율 · 연령대 8칸 `ageRates` · 여성 비율 `femaleRate` · 장소별 기준 시각)이고, 지오 자산·`meta.json`·라운드 규칙 타입(`GeoAsset` · `DataMeta` · `RoundRule`)도 `types.js`에 있다. 두 게임이 이 파일을 같이 쓴다 — crowd-mix는 판마다 뽑은 지표로 노드의 `metricValue`(비율 %)·`tieBreakerValue`를 바꿔 채운다(해석 결정 #23).
+- `gas_live.json`의 `SpotNode.meta`는 `StationMeta`(오피넷 상호 원문 · 상표 코드 · 휘발유 · 경유 리터당 가격 · 가장 가까운 주요 장소 `near`)다. `label`은 줄인 마커 이름("SK 서광"), `subLabel`은 상표 이름, `metricValue`는 휘발유 가격(없으면 경유)이고 게임이 판마다 뽑은 유종으로 다시 채운다. `updatedAt`은 오피넷 반영 시각이다(#24). 타입은 `StationMeta` · `StationNode` · `GasMeta`.
 - `metricValue`와 그것을 짐작하게 하는 값(혼잡도 등급·메시지, 인구 구간, 연령·성별 비율)은 결과 발표 전까지 화면 어디에도(툴팁·title·DOM 속성 포함) 노출하지 않는다.
 - `updatedAt`은 스크립트 실행 시각이 아니라 원천 데이터의 기준 시각(ISO 8601)이다. 화면에는 항상 KST로 표시한다(`timeZone: 'Asia/Seoul'`). Actions 러너는 UTC다.
 - 라운드 필드(`question`, `winCondition`, `targetValue`, `activeSector`)는 JSON에 없고 룰렛이 런타임에 채운다(해석 결정 #2). crowd-mix의 지표(`RoundRule.metric`, 예 `age20`)도 라운드 필드다.
@@ -161,9 +174,10 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 | 연출 | 서울 전체 지도 `0.8초` → 구역 줌인 · 룰렛 슬롯 `1.5초` · `[🔄 구역/룰 다시 뽑기]` 판당 1회 |
 | 승리 조건 | MAX(`highest`) · MIN(`lowest`) · BLACKJACK(`target_closest`, 타깃은 구역 활성 장소 평균 부근에서 랜덤). 화면 문구는 세 명제만 쓴다 — "실시간 인구가 가장 많은 곳" · "…가장 적은 곳" · "…18,400명에 가장 가까운 곳"(해석 결정 #19, 명세 §5.3 문구 대신). MAX·MIN·BLACKJACK은 코드·문서의 이름이고 화면에는 나오지 않는다 |
 | 인구 구성 내기(`crowd-mix`) | 판마다 지표 7개(10대 이하 · 20대 · 30대 · 40대 · 50대 · 60대 이상 · 여성) 중 하나를 같은 확률로 뽑는다 — 룰렛은 구역 · 지표 · 룰 세 칸. 값 = 지금 그곳 사람 중 그 무리의 비율(%), 동점은 그 무리 인구(추정). 문구는 "20대 비율이 가장 높은 곳" · "…가장 낮은 곳" · "…18.5%에 가장 가까운 곳". BLACKJACK 타깃은 구역 값의 최소~최대 사이에서 랜덤, 0.5%p 단위(`RATE_TARGET_STEP`) — 해석 결정 #23 |
+| 주유소 기름값 내기(`gas-sniper`) | 판마다 유종(휘발유 · 경유)을 같은 확률로 뽑는다 — 룰렛은 구역 · 유종 · 룰 세 칸. 값 = 오피넷에 올라온 리터당 판매가격(원), 동점은 다른 유종 가격(가장 싼 곳이면 싼 쪽, 가장 비싼 곳이면 비싼 쪽, BLACKJACK은 비싼 쪽이 앞). 문구는 "휘발유 값이 가장 싼 곳" · "경유 값이 가장 비싼 곳" · "휘발유 값이 1,850원에 가장 가까운 곳". BLACKJACK 타깃은 구역 가격의 최소~최대 사이에서 랜덤, 10원 단위(`PRICE_TARGET_STEP`). 고를 수 있는 곳은 두 유종 가격이 모두 있는 서울 주유소, 구역 이름은 중심 주유소에서 가장 가까운 주요 장소("강남역 일대") — 해석 결정 #24 |
 | 순위 | 1위 면제 ~ 꼴찌 당첨. 판정 순서는 해석 결정 #5 |
 | 결과 화면 | `[🎲 다음 판 (새 구역 & 새 룰)]` · `[🔁 같은 구역 재도전]` · `[🏠 메인 허브]` |
-| 데이터 갱신 | 5분 구간마다(원천 갱신 주기와 같다) — GAS 트리거가 Actions를 부른다(9장, 해석 결정 #20 · #21) · Phase 1.5~2 클라이언트 캐시 `localStorage` 5분 TTL |
+| 데이터 갱신 | 실시간 인구는 5분 구간마다(원천 갱신 주기와 같다) — GAS 트리거가 Actions를 부른다(9장, 해석 결정 #20 · #21). 기름값은 오피넷 반영 시각(02 · 09 · 12 · 16 · 19시 KST)에서 15분 지난 뒤 한 번씩(#24) · Phase 1.5~2 클라이언트 캐시 `localStorage` 5분 TTL |
 
 이 수치는 코드에 흩뿌리지 말고 이름 있는 상수로 `src/engine/rules.js` 한 곳에 모은다.
 
@@ -204,9 +218,10 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - **글씨 크기**(해석 결정 #17): 테이블 가운데 놓인 폰을 둘러앉아 보는 거리다. 장소 이름 15px 굵게 + 어두운 바탕(자리가 모자랄 때만 14px), 질문 18~19px, 안내 16px, 말풍선 17px, 결과 장소명 18px · 값 26px. 마커 상자 크기(`svgMapCropRenderer.js`의 `MARKER_BOX*`)는 CSS 마커 크기와 함께 바꾼다.
 - 화면 배치(가로 무대): 위 [홈 · 질문 · 다시 뽑기 · 전체 화면], 아래 [텔레메트리 · 안내], 가운데 지도. 룰 이름 배지는 두지 않는다 — 질문이 곧 룰이다(해석 결정 #19).
 - 숫자·시각: 모노스페이스 + `font-variant-numeric: tabular-nums`(카운트업 중 자릿수가 흔들리지 않게). 비율은 소수 한 자리(22.4%), 비율끼리의 차이는 %p(1.5%p).
-- 룰렛 릴: hotspot 2칸(구역 · 룰), crowd-mix 3칸(구역 · 지표 · 룰 — 칸이 좁아 글씨 18px, 구역 이름도 두 줄까지).
+- 룰렛 릴: hotspot 2칸(구역 · 룰), crowd-mix · gas-sniper 3칸(구역 · 지표/유종 · 룰 — 칸이 좁아 글씨 18px, 구역 이름도 두 줄까지).
+- 주유소 마커 이름은 "SK 서광"처럼 상표 + 줄인 이름이다. 이름 부분은 한 줄(한글 7자, 영문·숫자 0.6자)을 넘으면 줄임표로 자른다 — 두 줄을 넘으면 마커 상자(`MARKER_BOX`)를 벗어난다. 이름이 같은 주유소가 6 km 안에 있으면 ①②를 붙인다(`fetch_gas_data.mjs`).
 - 상단 텔레메트리 배지 상시 노출: `● LIVE | 15:55 갱신 | SECTOR: 광화문·덕수궁 일대 (14곳)`. 샘플 데이터면 LIVE 대신 `SAMPLE`을 LIVE 그린이 아닌 색으로 보인다(해석 결정 #14).
-- 출처 푸터(문구 그대로): "본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다." 지도도 서울열린데이터광장 데이터(주요 121장소 영역)로 그린다. 데이터셋 이용 조건(공공누리 유형 등)은 1.2에서 확인해 푸터에 반영한다.
+- 출처 푸터(문구 그대로): "본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다." 지도도 서울열린데이터광장 데이터(주요 121장소 영역)로 그린다. 데이터셋 이용 조건(공공누리 유형 등)은 1.2에서 확인해 푸터에 반영한다. 기름값은 허브 푸터 아랫줄에 "유가정보: 오피넷(한국석유공사)"을 적는다 — 오피넷 저작권정책이 출처(한국석유공사) 표시를 요구한다. 서울 경계(통계청 센서스용 행정구역경계)도 같은 줄에 적는다.
 
 ## 9. 데이터 파이프라인과 API 키 (원문: 명세 §5.5 — Phase 1 데이터는 이 장이 원본)
 
@@ -230,8 +245,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 
 - **브라우저에서 공공 API를 직접 호출하지 않는다.** CORS·HTTPS 문제, 일일 호출 한도, 키 노출 때문이다. Phase 1은 GitHub Actions만, Phase 2부터는 GCP Functions 프록시가 호출한다.
 - **API 키는 환경변수로만 읽는다.** 키 이름·발급처·용도의 원본은 [.env.example](.env.example)이다. 키를 추가·변경하면 `.env.example`과 `.env`를 함께 고친다.
-  - Phase 1: `SEOUL_API_KEY`(실데이터에 필수. 없으면 샘플로만 동작한다)
-  - Phase 2: `DATA_GO_KR_API_KEY`(지하철 혼잡도·기상청·에어코리아), `ITS_API_KEY`(CCTV), `EXPRESSWAY_API_KEY`(VDS, 선택), `OPINET_API_KEY`(유가). 지하철 승하차·따릉이는 `SEOUL_API_KEY`를 그대로 쓴다.
+  - Phase 1: `SEOUL_API_KEY`(실데이터에 필수. 없으면 샘플로만 동작한다), `OPINET_API_KEY`(기름값 — 없으면 수집을 건너뛰고 직전 데이터를 쓴다, #24)
+  - Phase 2: `DATA_GO_KR_API_KEY`(지하철 혼잡도·기상청·에어코리아), `ITS_API_KEY`(CCTV), `EXPRESSWAY_API_KEY`(VDS, 선택). 지하철 승하차·따릉이는 `SEOUL_API_KEY`를 그대로 쓴다.
   - 로컬은 `.env`(커밋 제외), GitHub Actions는 같은 이름의 Repository Secrets, Phase 2 GCP Functions는 Secret Manager.
   - 빈 문자열은 키 없음으로 처리한다. 공공데이터포털 키는 Decoding 키를 저장하고 `URLSearchParams`로 인코딩한다(Encoding 키를 쓰면 이중 인코딩).
   - 키를 코드·JSON·로그·커밋·프론트엔드(`src/`, `public/`)에 남기지 않는다. `.env`의 내용을 출력하거나 대화로 옮기지 않는다(필요하면 키가 채워졌는지만 확인한다).
@@ -251,6 +266,53 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - 121곳을 받는 중 API 장애로 8번(`OUTAGE_STREAK`) 연달아 실패하면 나머지 요청을 멈추고 실패로 끝낸다(기존 JSON 유지).
 - 서울시 인구 데이터는 30분 남짓 늦게 올라온다(2026-12-01 11:10에 받은 최신 기준 시각이 10:35). 정각에 받아도 정각 데이터는 아직 없다.
 
+**오피넷 유가 API** (2026-12-02 실측 · 해석 결정 #24)
+
+- 무료 '일반 API' 키는 하루 300건이다(오피넷 유가정보 API 안내 `user/custapi/custApiInfo.do`). 하루 1,500건은 기업·기관 제휴가 필요하다. 전국 일괄 API('전국 주유소 판매가격 검색(지역별 전체)')는 프리미엄(유료)이고 호출 서버 IP를 등록해야 해서(키당 3개) 유동 IP인 Actions와 맞지 않는다.
+- **키 파라미터 함정**: 공식 문서는 `certkey`라 하지만, `certkey`로 보내면 `{"RESULT":{"OIL":[]}}`만 온다. 예전 이름 `code=`로 보내야 데이터가 온다. 틀린 키도 오류 없이 같은 빈 결과라서 빈 결과는 실패로 본다.
+- 반경 검색 `https://www.opinet.co.kr/api/aroundAll.do?out=json&x=&y=&radius=&prodcd=&sort=&code=`
+  - KATEC 좌표가 중심이고 반경은 최대 5000 m다(10000을 줘도 5 km로 잘린다).
+  - 한 번에 유종 하나다(`B027` 휘발유 · `D047` 경유).
+  - 개수 상한 없이 반경 안 주유소가 전부 온다(76곳, 가장 먼 곳 4,998 m).
+  - 필드: `UNI_ID` · `POLL_DIV_CD`(상표) · `OS_NM` · `PRICE` · `DISTANCE` · `GIS_X_COOR` · `GIS_Y_COOR`(KATEC).
+  - 가격 기준 시각은 없다. 기준 시각(`TRADE_DT` · `TRADE_TM`)은 주유소 상세 `detailById`에만 있다.
+- 상표 코드: SKE · GSC · HDO · SOL · RTO(문서에 없다 — 알뜰주유소로 본다) · RTX · NHO · ETC(자가상표) · E1G · SKG.
+- 갱신: 카드 단말기(VAN) 결제 단가를 모아 하루 6번 반영한다(오피넷 FAQ 「오피넷에 나오는 가격은 어떻게 수집되나요?」).
+  - 결제 시각 → 반영 시각: 00~01시 → 02시, 06~08시 → 09시, 08~11시 → 12시, 11~15시 → 16시, 15~18시 → 19시, 18~24시 → 01시.
+  - 상세의 `TRADE_TM`은 그 구간의 결제 시각으로 보인다.
+- KATEC = Bessel TM(원점 38°N 128°E, 축척 0.9999, 가산 400,000 · 600,000 m) + towgs84 −146.43, 507.89, 681.46. 오피넷 상세의 GS타워 주유소가 논현로 516 자리(37.5026, 127.0364)에 온다.
+- 덮는 데 드는 호출(반경 5 km, 유종 하나, 시도 경계로 계산): 서울은 원 16개로 덮인다(가장 먼 곳 4,914 m). 서울+경기는 212번, 인천까지는 230~251번이라 하루 300건이면 한 유종을 하루 한 번만 받을 수 있다.
+- 실데이터(2026-12-02 12:00 반영분):
+  - 원 16개에 627곳이 걸리고, 서울 경계 안은 394곳이다(두 유종 모두 393곳).
+  - 휘발유 1,795~2,598원(중앙값 1,868원), 경유 1,769~2,539원.
+  - 원 단위라 같은 가격이 흔하다(한 가격에 최대 28곳) → 동점 규칙이 필요하다.
+- 출처: 오피넷 저작권정책은 출처(한국석유공사) 표시를 요구하고, 수익을 얻는 이용은 사전 협의가 필요하다.
+
+**기름값 수집** (`scripts/fetch_gas_data.mjs` · 해석 결정 #24)
+
+- 조회: 서울을 덮는 KATEC 중심 16곳(`CENTERS`) × 2유종 = 32건.
+  - 첫 조회를 혼자 먼저 보내 키·한도·장애를 확인한다. 실패하면 1~2건만 쓰고 멈춘다.
+  - 나머지는 동시에 4개씩 보내고, 요청마다 타임아웃을 두며 장애일 때만 1회 재시도한다.
+  - 빈 결과나 형식 오류면 바로 멈추고, 장애가 4번 연달아 나도 멈춘다.
+  - 32건을 다 받아야 쓴다(빠지면 구역에 구멍이 난다).
+- 정규화:
+  - 원이 겹쳐 같은 주유소가 여러 번 온다. `UNI_ID`로 모아 유종별 가격을 채운다(1,000~4,000원 정수만).
+  - 좌표는 KATEC → 경위도 → 지오 자산의 투영으로 지도 좌표가 된다.
+  - 서울 경계(`data-src/seoul_boundary.json` — 통계청 2013, 20 m 단순화)에서 30 m 안까지만 남긴다.
+  - 마커 이름(8장) · 상표 이름(`subLabel`) · 가장 가까운 주요 장소(`meta.near`)를 채운다.
+- `updatedAt`은 받은 시각이 아니라 오피넷 반영 시각이다(`latestSlot`).
+  - 반영 시각에서 15분이 지난 뒤부터 그 반영분을 받는다. 01시 반영분은 02시와 함께 받는다.
+  - 받은 시각은 `gas_meta.json`의 `collectedAt`에 남는다.
+- 검증: 주유소 300곳 이상, id 중복 없음, 가격 범위, 좌표, 메타. 실패면 기존 JSON을 덮지 않는다.
+- `--only-new-slot`(자동 갱신 · push): 저장된 `updatedAt`이 지금 받을 반영분보다 이를 때만 받는다(`needsGasRefresh`). 시각표로 정하므로 확인용 호출이 없다.
+- `--state <폴더>`(배포 워크플로): 직전 상태(기름값 데이터 + 호출 장부 `ledger.json`)를 이 폴더에서 읽고 쓴다.
+  - 사이트에서 받은 것과 비교해 새것을 쓴다. CDN은 최대 10분 묵은 사본을 줘서, 그대로 다시 올리면 새 기름값이 예전 것으로 되돌아간다.
+  - 장부 한도: 반영분마다 시도는 3번까지다(`MAX_ATTEMPTS_PER_SLOT`). 자동 갱신은 하루 240건까지 쓴다(`DAILY_CALL_BUDGET`, KST 날짜로 센다). 수동 갱신(mode full)은 시도 수를 보지 않고 하루 300건까지 쓴다.
+  - 시도와 호출은 부르기 전에 먼저 적는다(도중에 죽어도 남게).
+- 실패 처리: 자동 갱신의 첫 조회부터 장애면 경고만 남긴다(#22와 같다). 그 밖의 실패는 오류로 끝나지만, 워크플로가 기름값 단계를 `continue-on-error`로 두어 실시간 인구 배포는 막지 않는다.
+- `--sample`: 서울 안 임의 위치 400곳 · 임의 가격(source `sample`). 실데이터면 `--force` 없이는 덮지 않는다.
+- 호출량: 하루 5번 × 32건 = 160건이다. 실패하면 재시도로 늘지만 장부가 240건에서 막는다.
+
 **배포 워크플로** (`.github/workflows/deploy.yml` — Pages 소스: GitHub Actions, 해석 결정 #18)
 
 - 데이터는 커밋하지 않는다. 저장소 루트에 `public/data/*.json`을 더해 Pages에 바로 배포한다(`upload-pages-artifact`가 `.git` · `.github` · 점으로 시작하는 파일을 뺀다). main에는 코드 커밋만 남는다.
@@ -261,6 +323,12 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - 자동·수동 실행에서 수집이 실패하면 실행이 실패로 끝나고 배포하지 않는다(지금 사이트 유지). 직전 데이터도 못 받고 수집도 실패해 배포할 데이터가 없으면 push도 배포하지 않는다. Secret `SEOUL_API_KEY`가 없으면 수집을 건너뛰고 직전 데이터를 쓴다.
 - 서울시 API 장애 때(해석 결정 #22): 자동 갱신은 확인용 요청에서 장애를 알아채면 경고만 남기고 성공으로 끝난다(실패 메일 없음, 다음 실행에서 다시 본다). 121곳을 받는 중이면 8번 연달아 실패할 때 멈추고 실패로 끝난다. 전에는 요청마다 시간 초과를 기다리느라 작업 제한(10분)에 걸렸다 — 2026-12-01 19:24~20:54 실패·취소 8건, 21:09 저절로 회복.
 - `concurrency`(`pages`)로 한 번에 하나만 돈다. Pages CDN은 최대 10분 묵은 사본을 주고 쿼리·`no-cache`로도 우회되지 않는다(2026-12-01 확인). 그래서 배포 직후의 실행은 비교 기준이 한 구간 늦을 수 있는데, 그러면 121곳을 한 번 더 받을 뿐이다.
+- 기름값(#24)은 다음 순서로 처리한다.
+  - ① 앞에서 Actions 캐시의 직전 상태를 꺼낸다(`.gas-state` — 키 `gas-state-<run_id>-<attempt>`, restore-keys로 가장 최근 것).
+  - 실시간 인구 수집 다음에 `fetch_gas_data.mjs --state .gas-state`를 돌린다(push · new-slot은 `--only-new-slot`).
+  - 상태가 바뀌었으면 캐시에 다시 넣는다. 점으로 시작하는 폴더라 배포본에는 들어가지 않는다.
+  - Secret `OPINET_API_KEY`가 없으면 수집을 건너뛰고 직전 데이터를 쓴다.
+  - 배포 판단은 데이터 파일 목록과 해시를 통째로 비교한다(처음 생긴 기름값 파일도 새 데이터다).
 - 호출량은 121곳 × 하루 288구간 ≈ 34,800회 + 확인용 1~2곳 × 288회다. 열린데이터광장 이용안내상 하루 한도는 실시간 지하철 API(1,000건)에만 있고 실시간 도시데이터에는 없다(1회 최대 1,000건은 한 요청의 행 수 제한이라 상관없다). 실제로 2026-12-01 하루 1,000회를 넘겨도 정상이었다.
 - GitHub 예약 실행(`schedule`)은 쓰지 않는다. 이 저장소에서 거의 돌지 않았다 — `*/15`에서 17시간 동안 1번, `2-59/5`에서 40분 동안 0번, `14,29,44,59`에서 4시간 반(시도 시각 18번) 동안 0번(2026-12-01, GitHub 문서: 예약 실행은 늦거나 빠질 수 있다). 저장소·계정·Secret·권한 설정에는 문제가 없었다(그 1번은 성공). 그래서 자동 갱신은 GAS 트리거가 맡는다(해석 결정 #20).
 - 직접 만든 Actions 워크플로로 배포하면 Pages의 '빌드 시간당 10회' 소프트 한도가 적용되지 않는다(GitHub 문서). 데이터 배포는 5분 구간마다 한 번 이하(하루 최대 288번)다. UI는 갱신 주기를 약속하지 말고 `updatedAt`을 보여준다.
@@ -324,16 +392,25 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
     - BLACKJACK 타깃: 비율은 장소끼리 폭이 좁아 평균 ±30%로 뽑으면 대부분 값 범위 밖에 떨어진다(여성 비율 평균 50%면 35~65%). 그래서 구역 값의 최소~최대 사이에서 뽑고 0.5%p 단위로 반올림한다(`drawTargetWithin`).
     - 문구는 #19의 비율판: "20대 비율이 가장 높은 곳" · "…가장 낮은 곳" · "…18.5%에 가장 가까운 곳". 룰렛 릴의 숫자 자리는 "○○"다.
     - 진행 흐름(상태 머신·입력·HUD·룰렛·발표)은 hotspotGame.js에서 공용 `src/cartridges/mapPickGame.js`로 옮겼다. 카트리지는 `MapPickSpec`만 갖는다(4장). hotspot의 화면·문구·판정은 그대로다(헤드리스 비교 확인).
+24. **세 번째 종목 — 주유소 기름값 내기(`gas-sniper`)** (2026-12-02 사용자 결정: 오피넷 키를 받아 "서울 - 경유, 휘발유로 진행해" · "이걸로 바로 게임 만들어줘 · 게임 방식을 hotspot을 참고해서") — 명세 §6의 `gas-sniper`(자치구 벌집 `HexGridRenderer`) 대신 hotspot과 같은 지도 확대 · 같은 진행으로 만들고 Phase 1로 당겼다.
+    - 범위: 서울만, 휘발유 · 경유 두 유종. 무료 키 하루 300건 안에서 반영 시각마다 받을 수 있는 범위다(서울 한 번 32건 × 하루 5번 = 160건). 서울+경기+인천은 휘발유 하나를 하루 한 번만 받을 수 있어 뺐다(9장).
+    - 화면: 121곳 영역은 배경으로만 두고 주유소를 점 · 마커로 찍는다. 마커 이름은 상표 + 줄인 상호("SK 서광")다 — 상표 · 셀프 여부 · 동네가 실력 요소다. 구역 이름은 중심 주유소에서 가장 가까운 주요 장소다("강남역 일대").
+    - 판정: 1차 리터당 가격(원), 2차 다른 유종 가격(미결 #6). 가격이 원 단위라 같은 가격이 흔하다(서울 394곳 중 한 가격에 최대 28곳).
+    - 문구는 #19의 가격판: "휘발유 값이 가장 싼 곳" · "경유 값이 가장 비싼 곳" · "휘발유 값이 1,850원에 가장 가까운 곳". 룰렛 숫자 자리는 "○,○○○"이다.
+    - 데이터는 커밋하지 않고 배포본에만 넣는다(#18). 매 배포가 사이트에서 받은 직전 데이터를 다시 올리는데 CDN 사본이 묵으면 새 기름값이 되돌아가서, 직전 상태를 Actions 캐시로 넘긴다(9장 '기름값 수집').
+    - 서울 경계: 통계청 센서스용 행정구역경계(2013, southkorea-maps — "KOSTAT: Free to share or remix")를 20 m로 단순화해 `data-src/seoul_boundary.json`에 두었다. 경계에서 30 m 안까지 넣으므로 경계 바로 밖 주유소가 몇 곳 섞일 수 있다.
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 
-1~5는 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다.
+1~7은 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다.
 
 1. **[1.5] 완전 동률** — 2차 기준까지 같을 때의 처리, 그리고 `TARGET_AGE_RATE`가 20대인지 20·30대인지(명세에 '20대 비율'과 '2030 비율'이 섞여 있다). 구현한 기본안: 20·30대 합, 완전 동률은 공동 순위(1, 2, 2, 4…)이고 공동 꼴찌는 모두 당첨, 전원 동률이면 당첨자 없음(`scoringEngine.js`).
 2. **[1.1] 허브 티커 스포일러** — "현재 가장 붐비는 곳"이나 장소별 혼잡도 노출이 MAX/MIN 라운드의 정답 힌트가 될 수 있다. 구현한 기본안: 장소별 값 없이 갱신 시각과 등급별 장소 수만 보인다(`hub.js`).
 3. **[1.5] 같은 구역 재도전** — 룰·타깃도 다시 뽑는지(직전 판에 공개된 수치로 답이 보일 수 있다). 구현한 기본안: 같은 멤버로 룰·타깃만 새로 뽑고, 그 판에는 다시 뽑기가 없다(`hotspotGame.js`).
 4. **[1.3] 겹치는 장소** — 다른 장소를 품은 영역(관광특구 등 16쌍)을 품긴 장소와 한 구역에 같이 넣을지. 가까운 순으로 뽑으면 대개 함께 들어오고, 그러면 MAX 라운드에서 큰 영역이 유리하다. 구현한 기본안: 같이 넣는다(결과는 데이터가 정한다).
 5. **[1.6] crowd-mix 지표 구성과 작은 장소** — 50대·10대 이하는 장소끼리 차이가 좁거나(50대 표준편차 3.0%p) 대부분 낮아서(10대 이하 중앙값 4.3%) 다른 지표보다 운에 가깝다. 인구가 아주 적은 곳(예: 0~100명)은 몇십 명의 비율이라 값이 튈 수 있다. 구현한 기본안: 7개를 같은 확률로 뽑고, 인구가 적은 곳도 넣는다. 빼거나 덜 뽑히게 할지는 해 보고 정한다(`crowdMixGame.js`의 `METRICS` · `crowdPlaces`).
+6. **[1.7] 기름값 동점** — 2차 기준을 무엇으로 할지. 구현한 기본안: 같은 가격이면 다른 유종 가격으로 가린다(가장 싼 곳 → 다른 유종도 싼 쪽, 가장 비싼 곳 → 비싼 쪽, BLACKJACK → 비싼 쪽이 앞). 다른 유종까지 같으면 공동 순위다(#1과 같다). 공동 순위로 바로 둘지, 셀프 여부 같은 다른 기준을 쓸지는 해 보고 정한다(`gasSniperGame.js`의 `scoreStations`).
+7. **[1.7] 빽빽한 구역의 마커 배치** — 주유소는 큰길을 따라 몰려 있어, 구역에 15곳 넘게 들어오면 마커가 격자로 놓이고 지시선이 길어진다(헤드리스 390×844 · 17곳). 고를 수는 있지만 위치 감각이 흐려진다. 구현한 기본안: hotspot과 같은 8~20곳. 기름값 구역의 장소 수 상한을 낮출지는 실기기에서 보고 정한다.
 
 ## 13. Phase 2 · 3 메모 (지금 만들지 않지만 막지도 않는다)
 
@@ -343,6 +420,6 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
   - 데이터: 역 단위 혼잡도 또는 승하차 인원(공공데이터포털 `DATA_GO_KR_API_KEY` 또는 `SEOUL_API_KEY`). 역 ID는 `st_<로마자>`(SVG 요소 id와 같음, 예 `st_gangnam`).
   - 넘겨받은 미결: (1) 실데이터가 섹터마다 활성 역 8개를 채울 만큼 역을 커버하는지, (2) 노선도 SVG 선택·라이선스(출처 표기·수정 허용)와 역 요소에 `st_*` id를 붙이는 방법.
   - 인증키·호출 한도: 서울시 실시간 지하철 오픈API(`swopenapi.seoul.go.kr`)는 일반 인증키(`SEOUL_API_KEY`)로는 부를 수 없다 — `ERROR-338 해당 인증키로는 실시간 서비스를 사용할 수 없습니다`(2026-12-02 실측). 실시간 지하철 인증키를 따로 받아야 하고, 하루 1,000건까지다(열린데이터광장 이용안내 · FAQ, 2026-12-02 확인). 활용 갤러리(활용사례)에 실제로 접속되는 서비스 주소를 등록해 승인받으면 풀린다(GitHub 저장소 링크는 심사 대상이 아님). 역 수 × 갱신 횟수를 이 안에 맞추거나 등록해야 한다.
-- Phase 2 공통: `LiveApiAdapter`(localStorage 5분 TTL 또는 GCP Functions 프록시) + 렌더러 추가로 `cctv-count` · `bike-stock` · `gas-sniper` · `weather-live`(명세 §6). CCTV 스냅샷은 저장하지 않고 덮어쓴다(이용 조건). `SpotNode.svgX/svgY`는 지도형 렌더러 전용이라 Phase 2에서 렌더러별 좌표로 일반화해야 한다.
+- Phase 2 공통: `LiveApiAdapter`(localStorage 5분 TTL 또는 GCP Functions 프록시) + 렌더러 추가로 `cctv-count` · `bike-stock` · `weather-live`(명세 §6). `gas-sniper`는 Phase 1로 당겼다(#24). CCTV 스냅샷은 저장하지 않고 덮어쓴다(이용 조건). `SpotNode.svgX/svgY`는 지도형 렌더러 전용이라 Phase 2에서 렌더러별 좌표로 일반화해야 한다.
 - 121곳 확장 여지: 수집을 `citydata` 전체(장소당 60~90 KB)로 바꾸면 같은 121곳·같은 진행(`mapPickGame.js`)으로 다른 지표 게임을 만들 수 있다. 2026-12-02 실측: 도로 평균 속도(121곳 모두, 기준 시각이 약 5분 전), 실시간 상권 카드 결제(업종별 · 법인 비율 — 공원·고궁에는 없고 업종 목록이 장소마다 다름), 최근 5·10·30분 지하철·버스 승하차(역이 없는 곳은 빈 값). 장소별 기온·미세먼지는 장소끼리 차이가 작아 거의 운이고, 주차장 실시간 값은 거의 없다.
 - Phase 3: LLM은 룰 명확화와 검증된 API 레지스트리 안에서의 선택만 한다. **수치는 LLM이 만들지 않는다** — 실제 API 호출과 결정론적 파싱 코드가 `metricValue`를 만든다(명세 §7). LLM 제공자는 아직 정하지 않았다.
