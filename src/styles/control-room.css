@@ -1416,7 +1416,9 @@ body.play {
   padding: 10px 0 0; /* '당첨!' 도장이 카드 위로 튀어나온다 */
   list-style: none;
   overflow-y: auto;
-  touch-action: pan-y;
+  /* pan-y만 주면 돌린 무대(세로 폰)에서 스크롤이 막힌다 — 목록의 세로가 화면의 가로인데, 브라우저(Chrome)는 허용 방향을
+     화면 기준으로 판단한다. 두 방향을 다 열어 둔다(핀치 줌은 여전히 막힌다, CLAUDE.md 7장). */
+  touch-action: pan-x pan-y;
   overscroll-behavior: contain;
 }
 
