@@ -14,6 +14,7 @@ import {
   clipName,
   disambiguateLabels,
   katecToWgs84,
+  keyShape,
   latestSlot,
   mapProjector,
   mergeResponses,
@@ -201,5 +202,26 @@ test('호출 장부: 반영분마다 시도는 3번까지, 하루 자동 갱신 
   assert.equal(canAttempt(full, slot, { now }).ok, false);
   assert.equal(canAttempt(full, slot, { now, force: true }).ok, true); // 수동은 하루 한도(300)까지
   assert.equal(canAttempt(full, slot, { now: new Date('2026-12-03T09:20:00+09:00') }).ok, true);
-  assert.deepEqual(recordLedger(full, slot, 32, { now: new Date('2026-12-03T02:20:00+09:00') }), { day: '2026-12-03', calls: 32, slot, attempts: 0 });
+  assert.deepEqual(recordLedger(full, slot, 32, { now: new Date('2026-12-03T02:20:00+09:00') }), { day: '2026-12-03', calls: 32, slot, attempts: 0, rev: '' });
+});
+
+test('호출 장부: 새 커밋이 배포되면 그 반영분 시도 수를 0부터 다시 센다(하루 호출 수는 그대로)', () => {
+  const now = new Date('2026-12-02T16:40:00+09:00');
+  const slot = latestSlot(now);
+  let ledger = null;
+  for (let i = 0; i < MAX_ATTEMPTS_PER_SLOT; i++) ledger = recordLedger(ledger, slot, 1, { now, attempt: true, rev: 'aaa' });
+  assert.equal(canAttempt(ledger, slot, { now, rev: 'aaa' }).ok, false);
+  assert.equal(canAttempt(ledger, slot, { now, rev: 'bbb' }).ok, true);
+  const next = recordLedger(ledger, slot, 1, { now, attempt: true, rev: 'bbb' });
+  assert.deepEqual([next.attempts, next.calls, next.rev], [1, MAX_ATTEMPTS_PER_SLOT + 1, 'bbb']);
+  // 예전 장부(rev 없음)도 새 커밋이면 다시 센다
+  assert.equal(canAttempt({ day: '2026-12-02', calls: 3, slot, attempts: 3 }, slot, { now, rev: 'bbb' }).ok, true);
+});
+
+test('키 모양 점검은 값을 드러내지 않고 모양만 말한다', () => {
+  assert.equal(keyShape('F123456789'), '영문·숫자 10자(정상 모양)');
+  const quoted = keyShape('"F123456789"');
+  assert.match(quoted, /12자, 영문·숫자 아닌 글자 있음/);
+  assert.ok(!quoted.includes('123456789'));
+  assert.match(keyShape('OPINET_API_KEY=F123456789'), /25자/);
 });

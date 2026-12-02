@@ -84,7 +84,7 @@ export const GAS_HEAD = Object.freeze({
 
 /** @typedef {{ updatedAt: string, source: 'live' | 'sample', stationCount: number, collectedAt?: string }} GasMetaOut */
 /** @typedef {{ data: Record<string, any>, meta: Record<string, any> }} Outputs */
-/** @typedef {{ day: string, calls: number, slot: string | null, attempts: number }} Ledger */
+/** 호출 장부 — rev는 시도한 커밋(GITHUB_SHA). 새 커밋이 배포되면 그 반영분 시도 수를 다시 센다. @typedef {{ day: string, calls: number, slot: string | null, attempts: number, rev?: string }} Ledger */
 /** @typedef {{ id: string, name: string, brand: string, x: number, y: number, gasoline?: number, diesel?: number }} RawStation */
 
 /** @param {unknown} v */
@@ -509,14 +509,20 @@ export function needsGasRefresh(storedIso, now = new Date()) {
 }
 
 /**
+ * 이 반영분을 지금 커밋으로 몇 번 시도했나 — 커밋이 바뀌면(고친 코드가 배포되면) 0부터 다시 센다.
+ * @param {Ledger | null} ledger @param {string} slot @param {string} [rev]
+ */
+const triesFor = (ledger, slot, rev = '') => (ledger?.slot === slot && (ledger.rev ?? '') === rev ? ledger.attempts : 0);
+
+/**
  * 이번에 받아도 되는가 — 반영분마다 시도 수, 하루 호출 수를 본다(장부가 없으면 처음).
- * force(수동 갱신)는 시도 수를 보지 않고 하루 한도(DAILY_CALL_LIMIT)만 본다.
- * @param {Ledger | null} ledger @param {string} slot @param {{ now?: Date, force?: boolean }} [o]
+ * force(수동 갱신)는 시도 수를 보지 않고 하루 한도(DAILY_CALL_LIMIT)만 본다. rev는 지금 커밋(GITHUB_SHA).
+ * @param {Ledger | null} ledger @param {string} slot @param {{ now?: Date, force?: boolean, rev?: string }} [o]
  */
 export function canAttempt(ledger, slot, o = {}) {
   const day = kstDay(o.now);
   const used = ledger?.day === day ? ledger.calls : 0;
-  const tries = ledger?.slot === slot ? ledger.attempts : 0;
+  const tries = triesFor(ledger, slot, o.rev);
   const cap = o.force ? DAILY_CALL_LIMIT : DAILY_CALL_BUDGET;
   if (!o.force && tries >= MAX_ATTEMPTS_PER_SLOT) return { ok: false, why: `이번 반영분(${slot})은 이미 ${tries}번 시도했다 — 다음 반영 시각에 다시 받는다` };
   if (used + CALLS_PER_RUN > cap) return { ok: false, why: `오늘(${day}) 쓴 호출 ${used}건에 ${CALLS_PER_RUN}건을 더하면 ${cap}건을 넘는다` };
@@ -524,15 +530,23 @@ export function canAttempt(ledger, slot, o = {}) {
 }
 
 /**
- * 장부에 시도 한 번과 호출 수를 적는다(날이 바뀌면 호출 수를 0부터).
- * @param {Ledger | null} ledger @param {string} slot @param {number} calls @param {{ now?: Date, attempt?: boolean }} [o]
+ * 장부에 시도 한 번과 호출 수를 적는다(날이 바뀌면 호출 수를 0부터, 커밋이 바뀌면 시도 수를 0부터).
+ * @param {Ledger | null} ledger @param {string} slot @param {number} calls @param {{ now?: Date, attempt?: boolean, rev?: string }} [o]
  * @returns {Ledger}
  */
 export function recordLedger(ledger, slot, calls, o = {}) {
   const day = kstDay(o.now);
   const base = ledger?.day === day ? ledger.calls : 0;
-  const tries = ledger?.slot === slot ? ledger.attempts : 0;
-  return { day, calls: base + calls, slot, attempts: tries + (o.attempt ? 1 : 0) };
+  return { day, calls: base + calls, slot, attempts: triesFor(ledger, slot, o.rev) + (o.attempt ? 1 : 0), rev: o.rev ?? '' };
+}
+
+/**
+ * 키 모양 — 값은 어디에도 남기지 않고 모양만 말한다. 오피넷 키는 영문·숫자 10자다(2026-12-02 발급 키).
+ * @param {string} key
+ */
+export function keyShape(key) {
+  if (/^[A-Za-z0-9]{10}$/.test(key)) return '영문·숫자 10자(정상 모양)';
+  return `정상 모양이 아니다(${key.length}자${/[^A-Za-z0-9]/.test(key) ? ', 영문·숫자 아닌 글자 있음' : ''} — 따옴표나 "OPINET_API_KEY=" 없이 키 값만 넣는다)`;
 }
 
 // ── 샘플(임의 값) ─────────────────────────────────────────────────────
@@ -624,6 +638,32 @@ async function fetchAround(job, key, calls) {
     }
   }
   return { fuel: job.fuel.id, list: null, error };
+}
+
+/**
+ * 첫 조회가 빈 결과일 때 원인을 가리는 점검(키 값은 남기지 않는다). 전국 평균 API를 한 번(1건) 부르고 오피넷 홈페이지를 본다.
+ * 키 모양이 맞고 홈페이지는 열리는데 API만 비면 이 서버(예: 해외 IP인 GitHub 러너)에서는 키가 통하지 않는 것이다.
+ * @param {string} key
+ * @returns {Promise<{ text: string, calls: number }>}
+ */
+async function diagnoseEmpty(key) {
+  const why = (/** @type {unknown} */ e) => (e instanceof Error ? (e.name === 'TimeoutError' ? '시간 초과' : e.message) : String(e));
+  const parts = [`키 모양: ${keyShape(key)}`];
+  try {
+    const res = await fetch(`https://www.opinet.co.kr/api/avgAllPrice.do?${new URLSearchParams({ out: 'json', code: key })}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const list = parseAround(await res.text());
+    parts.push(`전국 평균 API: ${list ? `${list.length}건` : `HTTP ${res.status} 형식 오류`}`);
+  } catch (e) {
+    parts.push(`전국 평균 API: ${why(e)}`);
+  }
+  try {
+    const res = await fetch('https://www.opinet.co.kr/user/main/mainView.do', { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const html = await res.text();
+    parts.push(`오피넷 홈페이지: HTTP ${res.status}${html.includes('오피넷') ? '' : '(내용이 다르다)'}`);
+  } catch (e) {
+    parts.push(`오피넷 홈페이지: ${why(e)}`);
+  }
+  return { text: parts.join(' · '), calls: 1 };
 }
 
 /**
@@ -792,26 +832,35 @@ async function main() {
     const slot = latestSlot(now);
     const stored = readOutputs(GAS_FILES.live, GAS_FILES.meta)?.out ?? null;
     const force = !args.has('--only-new-slot');
+    const rev = process.env.GITHUB_SHA ?? '';
     if (!force && stored?.meta.source === 'live' && !needsGasRefresh(stored.data.updatedAt, now)) {
       console.log(`이번 반영분(${slot})은 이미 받았다(저장 ${stored.data.updatedAt}) — 수집하지 않는다.`);
       return;
     }
     if (stateDir) {
-      const gate = canAttempt(ledger, slot, { now, force });
+      const gate = canAttempt(ledger, slot, { now, force, rev });
       if (!gate.ok) {
         warn(`유가 수집을 건너뛴다: ${gate.why}`);
         return;
       }
       // 실행이 도중에 죽어도 시도와 호출이 남도록 먼저 적는다(호출 수는 끝나면 실제 값으로 고친다).
-      ledger = recordLedger(ledger, slot, CALLS_PER_RUN, { now, attempt: true });
+      ledger = recordLedger(ledger, slot, CALLS_PER_RUN, { now, attempt: true, rev });
       writeAtomic(statePath('ledger'), `${JSON.stringify(ledger)}\n`);
     }
 
     const t0 = Date.now();
-    const { responses, calls, fatal, outage } = await collectLive(key);
+    const result = await collectLive(key);
+    const { responses, fatal, outage } = result;
+    let { calls } = result;
+    let detail = '';
+    if (fatal && !responses.length && fatal.includes('빈 결과')) {
+      const d = await diagnoseEmpty(key);
+      calls += d.calls;
+      detail = ` · ${d.text}`;
+    }
     if (ledger) ledger = { ...ledger, calls: ledger.calls - CALLS_PER_RUN + calls };
     if (fatal) {
-      const msg = `유가 수집 실패(호출 ${calls}건): ${fatal} — 기존 JSON을 그대로 둔다.`;
+      const msg = `유가 수집 실패(호출 ${calls}건): ${fatal}${detail} — 기존 JSON을 그대로 둔다.`;
       if (!force && outage) {
         // 자동 갱신의 첫 조회부터 장애면 경고만 남긴다 — 다음 실행에서 다시 본다(해석 결정 #22와 같다)
         warn(msg);
