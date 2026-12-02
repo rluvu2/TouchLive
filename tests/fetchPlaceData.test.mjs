@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildOutputs, kstNowStamp, kstToIso, makeSampleNodes, needsRefresh, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
+import { buildOutputs, isOutage, kstNowStamp, kstToIso, makeSampleNodes, needsRefresh, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
 
 // 실제 응답(공개 sample 키, 광화문·덕수궁)
 const fixture = readFileSync(new URL('./fixtures/citydata_ppltn_sample.json', import.meta.url), 'utf8');
@@ -81,4 +81,11 @@ test('자동 갱신은 새 5분 구간 데이터가 나왔을 때만 121곳을 �
   // 구간 길이는 인자로 바꿀 수 있다 — 15분이면 07:00과 07:10은 같은 구간
   assert.equal(needsRefresh(at('07:00'), at('07:10'), 15), false);
   assert.equal(needsRefresh(at('07:10'), at('07:15'), 15), true);
+});
+
+test('API 장애로 보는 실패는 시간 초과·연결 실패·5xx뿐 — 데이터 없음·4xx·검증 실패·중단은 아니다', () => {
+  for (const e of ['시간 초과', 'fetch failed', 'HTTP 500', 'HTTP 503']) assert.equal(isOutage(e), true, e);
+  for (const e of ['데이터 없음(INFO-200 해당하는 데이터가 없습니다.)', 'HTTP 404', '요청과 다른 장소: POI009', '인구 구간 오류', '중단', '']) {
+    assert.equal(isOutage(e), false, e);
+  }
 });

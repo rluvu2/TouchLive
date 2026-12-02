@@ -6,6 +6,8 @@
 // - --sample: 키 없이 개발할 때 쓰는 샘플(임의 값, source "sample")을 만든다. 실데이터를 덮으려면 --force도 준다.
 // - --only-new-slot: 자동 갱신(GAS 트리거)·push용. 한 곳만 먼저 받아 원천 기준 시각이 저장된 데이터(워크플로에서는 배포된 사이트에서 받은 것)보다
 //   새 5분 구간에 들어섰을 때만 121곳을 받는다. 실행이 몰리거나 겹쳐도 같은 구간을 두 번 받거나 배포하지 않는다.
+//   확인용 요청이 API 장애(시간 초과·연결 실패·서버 오류)면 경고만 하고 끝낸다(종료 코드 0 — 다음 실행에서 다시 본다).
+// - 121곳을 받는 중에 장애로 연달아 실패하면 나머지 요청을 멈추고 실패로 끝낸다(기존 JSON 유지).
 // 사용: node --env-file-if-exists=.env scripts/fetch_place_data.mjs [--only-new-slot]
 //       node scripts/fetch_place_data.mjs --sample [--force]
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -26,6 +28,7 @@ const TIMEOUT_MS = 15_000;
 const RETRIES = 1;
 const MIN_VALID_RATIO = 0.9; // 이보다 적게 모이면 쓰지 않는다
 const REFRESH_SLOT_MIN = 5; // 데이터는 5분 구간마다 한 번 받는다 — 원천도 5분마다 갱신된다(CLAUDE.md 해석 결정 #21)
+const OUTAGE_STREAK = 8; // 121곳 수집 중 API 장애로 이만큼 연달아 실패하면 나머지를 멈춘다(해석 결정 #22)
 
 export const CARTRIDGE_HEAD = Object.freeze({
   id: 'hotspot',
@@ -64,6 +67,20 @@ export function needsRefresh(storedIso, latestIso, slotMin = REFRESH_SLOT_MIN) {
   if (!isKstIso(storedIso) || !isKstIso(latestIso)) return true;
   const slot = (/** @type {unknown} */ iso) => Math.floor(Date.parse(String(iso)) / (slotMin * 60_000));
   return slot(latestIso) > slot(storedIso);
+}
+
+/**
+ * API 장애(응답 없음·연결 실패·서버 오류)로 보이는 실패인가 — fetchPlace의 error 문구로 가린다.
+ * 데이터 없음·4xx·검증 실패·중단은 장애가 아니다(그 장소만의 문제이거나 우리 쪽 문제).
+ * @param {string} error
+ */
+export function isOutage(error) {
+  return error === '시간 초과' || /^HTTP 5\d\d$/.test(error) || /fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|socket|network/i.test(error);
+}
+
+/** Actions에서는 경고 주석(::warning::)으로 남긴다. @param {string} msg */
+function warn(msg) {
+  console.warn(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : msg);
 }
 
 /**
@@ -309,14 +326,18 @@ async function fetchPlace(place, key, stopped = () => false) {
 }
 
 /**
- * 121곳 수집(동시 요청 수 제한). 인증키 오류를 만나면 나머지 요청을 멈춘다.
+ * 121곳 수집(동시 요청 수 제한). 인증키 오류를 만나거나 API 장애로 연달아 실패하면 나머지 요청을 멈춘다
+ * — 장애 때 요청마다 시간 초과를 기다리느라 실행이 작업 제한(10분)에 걸리지 않게(2026-12-01 19:24~20:54).
  * @param {PlaceRef[]} places @param {string} key
  */
 async function collectLive(places, key) {
   let fatal = '';
+  let streak = 0; // API 장애로 연달아 실패한 수(성공하면 0)
   const results = await mapLimit(places, CONCURRENCY, async (place) => {
     const r = await fetchPlace(place, key, () => fatal !== '');
     if (r.fatal) fatal = r.fatal;
+    else if (r.node) streak = 0;
+    else if (isOutage(r.error) && ++streak >= OUTAGE_STREAK && !fatal) fatal = `서울시 API가 ${streak}번 연달아 응답하지 않는다(${r.error})`;
     return r;
   });
   return { results, fatal };
@@ -349,8 +370,7 @@ async function main() {
 
   const key = (process.env.SEOUL_API_KEY ?? '').trim();
   if (!key || key.toLowerCase() === 'sample') {
-    const msg = 'SEOUL_API_KEY가 없어 수집을 건너뛴다. 기존 JSON을 그대로 둔다(공개 sample 키는 광화문·덕수궁 한 곳만 돌려줘서 쓰지 않는다).';
-    console.warn(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : msg);
+    warn('SEOUL_API_KEY가 없어 수집을 건너뛴다. 기존 JSON을 그대로 둔다(공개 sample 키는 광화문·덕수궁 한 곳만 돌려줘서 쓰지 않는다).');
     return;
   }
 
@@ -358,7 +378,9 @@ async function main() {
   if (args.has('--only-new-slot')) {
     const stored = readJsonSafe(FILES.meta);
     if (stored?.source === 'live') {
-      const probe = await fetchPlace(places[0], key);
+      let probe = await fetchPlace(places[0], key);
+      // 첫 장소만의 문제일 수 있으니 장애로 보이면 한 곳 더 본다
+      if (!probe.node && !probe.fatal && isOutage(probe.error)) probe = await fetchPlace(places[1], key);
       if (probe.fatal) {
         console.error(`${probe.fatal} — 기존 JSON을 그대로 둔다.`);
         process.exitCode = 1;
@@ -368,7 +390,11 @@ async function main() {
         console.log(`새 구간 데이터가 아직 없다(원천 ${probe.node.meta.ppltnTime} · 저장 ${stored.updatedAt}) — 수집하지 않는다.`);
         return;
       }
-      if (!probe.node) console.warn(`확인용 ${places[0].id} ${places[0].name} 요청 실패(${probe.error}) — 121곳을 그대로 받는다.`);
+      if (!probe.node && isOutage(probe.error)) {
+        warn(`서울시 API가 응답하지 않는다(확인용 ${probe.place.name}: ${probe.error}) — 이번에는 받지 않고 기존 JSON을 그대로 둔다. 다음 실행에서 다시 본다.`);
+        return;
+      }
+      if (!probe.node) console.warn(`확인용 ${probe.place.id} ${probe.place.name} 요청 실패(${probe.error}) — 121곳을 그대로 받는다.`);
     }
   }
 
