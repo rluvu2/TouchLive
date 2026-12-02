@@ -1,0 +1,458 @@
+// @ts-check
+/**
+ * 지도 찍기 게임의 공용 진행(조립 + 상태 머신) — hotspot · crowd-mix가 함께 쓴다(해석 결정 #23).
+ * 전체 지도(0.8초) → 룰렛(1.5초) → 구역 줌인 → 선택·락온 → 발표.
+ * 게임마다 다른 것(고를 수 있는 장소 · 룰 뽑기 · 판정 값 · 문구)은 MapPickSpec으로 받는다.
+ * 규칙 판단은 engine/, 그리기는 renderers/, 데이터는 adapters/가 한다. 여기에는 흐름만 둔다.
+ * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
+ */
+import { HUB_URL } from '../config.js';
+import { RULES } from '../engine/rules.js';
+import { activeNodes, buildRound, drawSector, frameNodes, sectorMembers } from '../engine/rouletteEngine.js';
+import { rankPicks } from '../engine/scoringEngine.js';
+import { attachPointerInput, createSelectionTracker } from '../engine/touchController.js';
+import { formatStamp } from '../renderers/format.js';
+import { TouchHud } from '../renderers/hud.js';
+import { LandscapeStage } from '../renderers/landscapeStage.js';
+import { ResultView } from '../renderers/resultView.js';
+import { RouletteView } from '../renderers/rouletteView.js';
+import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
+
+/** @typedef {import('../engine/types.js').CartridgeData} CartridgeData */
+/** @typedef {import('../engine/types.js').DataMeta} DataMeta */
+/** @typedef {import('../engine/types.js').GeoAsset} GeoAsset */
+/** @typedef {import('../engine/types.js').GameCartridge} GameCartridge */
+/** @typedef {import('../engine/types.js').MapSector} MapSector */
+/** @typedef {import('../engine/types.js').RoundRule} RoundRule */
+/** @typedef {import('../engine/types.js').SpotNode} SpotNode */
+/** @typedef {import('../adapters/dataAdapter.js').DataAdapter} DataAdapter */
+/** @typedef {import('../renderers/resultView.js').ResultCopy} ResultCopy */
+/** @typedef {import('../renderers/rouletteView.js').ReelSpec} ReelSpec */
+/** @typedef {'loading' | 'overview' | 'roulette' | 'zoom' | 'pick' | 'locked' | 'reveal'} Phase */
+
+/**
+ * 게임마다 다른 것. 데이터는 모두 places_live.json(121곳)과 지오 자산을 쓴다.
+ * @typedef {Object} MapPickSpec
+ * @property {string} id                                   카트리지 id — 라운드 GameCartridge에 쓴다
+ * @property {string} title
+ * @property {(data: CartridgeData) => SpotNode[]} [places] 고를 수 있는 장소(기본: data.nodes). 빠진 장소는 지도에 영역만 보인다
+ * @property {(members: SpotNode[], random: () => number) => RoundRule} drawRule  구역 멤버를 보고 이번 판 룰을 뽑는다
+ * @property {(nodes: SpotNode[], rule: RoundRule) => SpotNode[]} [score]        이 룰로 판정할 값(metricValue · metricUnit · tieBreakerValue)을 채운 노드(기본: 그대로)
+ * @property {(rule: RoundRule) => string} question        상단 질문 — "실시간 인구가 가장 많은 곳"
+ * @property {string} rouletteTitle                         룰렛 머리글 — "SECTOR · RULE 추첨"
+ * @property {(rule: RoundRule) => ReelSpec[]} reels        구역 릴 뒤에 오는 릴들
+ * @property {(rule: RoundRule) => string} caption          릴이 멈춘 뒤 구역 이름 뒤에 붙는 말
+ * @property {(rule: RoundRule) => ResultCopy} result       결과 화면 문구
+ */
+
+const DATASET = 'places_live';
+const META = 'meta';
+const GEO_ASSET = 'seoul_places.geo.json';
+const SCAN_TEXT = '서울 주요 121곳 실시간 관측 중…';
+const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시간
+const LOCK_FLASH_MS = 800;
+const SNAP_HYSTERESIS_PX = 16;
+const PIN_HIT_PX = 30;
+const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로
+const DECOYS = 10;
+const REEL_SPINS = 12; // 릴에서 스쳐 지나가는 이름 수
+
+/**
+ * 릴에 스쳐 지나갈 이름 — 후보를 차례로 되풀이한다.
+ * @param {readonly string[]} pool @param {number} [n]
+ */
+export const cycle = (pool, n = REEL_SPINS) => Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+
+const TEMPLATE = `
+<div class="game" data-phase="loading">
+  <div class="map-stage"></div>
+  <div class="hud-layer" aria-hidden="true"></div>
+  <header class="hud-top" data-ui>
+    <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
+    <section class="question-banner">
+      <p class="question-text">${SCAN_TEXT}</p>
+      <button class="reroll-btn" type="button" hidden>🔄 구역/룰 다시 뽑기</button>
+    </section>
+    <button class="icon-btn fullscreen-btn" type="button" aria-label="전체 화면" hidden>⛶</button>
+  </header>
+  <footer class="hud-bottom">
+    <div class="telemetry" aria-live="polite">
+      <span class="tm-status"><i class="tm-dot"></i><b class="tm-live">LIVE</b></span>
+      <span class="tm-time">--:-- 갱신</span>
+      <span class="tm-sector">SECTOR: 스캔 중</span>
+    </div>
+    <p class="hint"></p>
+  </footer>
+  <div class="overlay roulette-host" data-ui hidden></div>
+  <div class="overlay result-host" data-ui hidden></div>
+  <div class="lock-flash" hidden><span>LOCKED</span></div>
+</div>`;
+
+/** @param {number} ms */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * @param {HTMLElement} root
+ * @param {{ adapter: DataAdapter, random?: () => number }} ctx
+ * @param {MapPickSpec} spec
+ */
+export async function mountMapPickGame(root, ctx, spec) {
+  const random = ctx.random ?? Math.random;
+  const score = spec.score ?? ((/** @type {SpotNode[]} */ list) => list);
+  root.innerHTML = TEMPLATE;
+  const game = /** @type {HTMLElement} */ (root.querySelector('.game'));
+  const stage = new LandscapeStage(game);
+  /** 무대 안 요소 — 받는 쪽이 타입을 적으면(예: HTMLButtonElement) 그 타입으로 본다 @template {HTMLElement} T @param {string} sel @returns {T} */
+  const $ = (sel) => /** @type {T} */ (/** @type {unknown} */ (game.querySelector(sel)));
+
+  /** @type {CartridgeData} */
+  let data;
+  /** @type {GeoAsset} */
+  let geo;
+  /** @type {DataMeta | null} */
+  let meta;
+  try {
+    [data, geo, meta] = await Promise.all([
+      ctx.adapter.loadData(DATASET),
+      ctx.adapter.loadAsset(GEO_ASSET),
+      ctx.adapter.loadData(META).catch(() => null),
+    ]);
+  } catch (e) {
+    showFatal(game, '실시간 데이터를 불러오지 못했습니다.', e);
+    return;
+  }
+  const nodes = spec.places ? spec.places(data) : data.nodes;
+  const activeCount = activeNodes(nodes).length;
+  if (activeCount < RULES.SECTOR_MIN_PLACES) {
+    showFatal(game, `지금 값이 있는 장소가 ${activeCount}곳뿐이라 게임을 열 수 없습니다.`, null);
+    return;
+  }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const sample = meta?.source === 'sample';
+
+  // ── 화면 요소 ──
+  const hudTop = $('.hud-top');
+  const hudBottom = $('.hud-bottom');
+  const banner = $('.question-banner');
+  const questionText = $('.question-text');
+  /** @type {HTMLButtonElement} */
+  const rerollBtn = $('.reroll-btn');
+  /** @type {HTMLButtonElement} */
+  const fullscreenBtn = $('.fullscreen-btn');
+  const hint = $('.hint');
+  const lockFlash = $('.lock-flash');
+  const tmLive = $('.tm-live');
+  const tmTime = $('.tm-time');
+  const tmSector = $('.tm-sector');
+
+  game.classList.toggle('is-sample', sample);
+  tmLive.textContent = sample ? 'SAMPLE' : 'LIVE';
+  tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
+  game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > STALE_MS);
+
+  /** HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다. */
+  function measureInsets() {
+    const W = game.clientWidth;
+    const H = game.clientHeight;
+    const cs = getComputedStyle(hudTop); // 좌우 padding = 노치 안전 영역 + 여백
+    const ins = {
+      top: hudTop.offsetTop + hudTop.offsetHeight + 6,
+      right: (parseFloat(cs.paddingRight) || 10) + 2,
+      bottom: H - hudBottom.offsetTop + 6,
+      left: (parseFloat(cs.paddingLeft) || 10) + 2,
+    };
+    const panel = result.panel(); // 결과 패널은 오른쪽에 선다
+    if (panel) ins.right = Math.max(ins.right, W - panel.offsetLeft + 12);
+    return ins;
+  }
+
+  const renderer = new SvgMapCropRenderer($('.map-stage'), geo, { insets: measureInsets });
+  const hud = new TouchHud($('.hud-layer'));
+  const roulette = new RouletteView($('.roulette-host'));
+  const result = new ResultView(
+    $('.result-host'),
+    {
+      onNext: () => void startRound({}),
+      onRetry: () => round && void startRound({ sector: round.sector, rerolls: 0 }),
+      homeHref: HUB_URL,
+    },
+    { toLocal: (x, y) => stage.toLocal(x, y) },
+  );
+  const tracker = createSelectionTracker();
+
+  /** @type {Phase} */
+  let phase = 'loading';
+  /** @type {{ sector: MapSector, members: SpotNode[], rule: RoundRule, cartridge: GameCartridge } | null} */
+  let round = null;
+  let rerollsLeft = 0;
+  let gen = 0;
+  let raf = 0;
+  let lastHint = '';
+
+  /** @param {Phase} p */
+  function setPhase(p) {
+    phase = p;
+    game.dataset.phase = p;
+  }
+
+  /** 화면 좌표 → 지도 좌표 @param {number} cx @param {number} cy */
+  const toMap = (cx, cy) => {
+    const l = stage.toLocal(cx, cy);
+    return renderer.localToMap(l.x, l.y);
+  };
+
+  /** 이번 판의 완전한 GameCartridge(해석 결정 #2) — 노드 값은 이번 룰로 판정할 값이다. @param {MapSector} sector @param {RoundRule} rule */
+  const roundCartridge = (sector, rule) => buildRound({ ...data, id: spec.id, title: spec.title, nodes: score(nodes, rule) }, sector, rule, spec.question);
+
+  // ── 입력(Chwazi식: 손가락이 화면에 닿아 있는 동안만 플레이어) ──
+  const input = attachPointerInput(game, {
+    down(key, cx, cy, pinned) {
+      if (phase !== 'pick') return;
+      const m = toMap(cx, cy);
+      tracker.down(key, m.x, m.y, { pinned });
+    },
+    move(key, cx, cy) {
+      if (phase !== 'pick') return;
+      const m = toMap(cx, cy);
+      // 선택 단계가 열리기 전에 올려 둔 손가락은 움직이는 순간 등록한다.
+      if (key.startsWith('t:') && !tracker.has(key)) tracker.down(key, m.x, m.y);
+      else tracker.move(key, m.x, m.y);
+    },
+    up(key) {
+      if (phase === 'pick') tracker.up(key);
+    },
+    hitPin(cx, cy) {
+      const l = stage.toLocal(cx, cy);
+      for (const p of tracker.players()) {
+        if (!p.key.startsWith('m:')) continue;
+        const c = renderer.mapToLocal(p.x, p.y);
+        if (Math.hypot(c.x - l.x, c.y - l.y) <= PIN_HIT_PX) return p.key;
+      }
+      return null;
+    },
+  });
+
+  renderer.onRelayout = () => {
+    if (phase === 'pick') tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
+  };
+
+  // ── 버튼 ──
+  rerollBtn.addEventListener('click', () => {
+    if (phase !== 'pick' || rerollsLeft <= 0) return;
+    void startRound({ rerolls: rerollsLeft - 1 });
+  });
+
+  // 전체 화면(안드로이드 등 지원하는 브라우저만) — 주소창을 없애 지도를 넓게 쓴다. 가능하면 가로로 고정한다.
+  if (document.fullscreenEnabled) {
+    fullscreenBtn.hidden = false;
+    fullscreenBtn.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          return;
+        }
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        const orientation = /** @type {any} */ (screen.orientation);
+        await orientation?.lock?.('landscape').catch(() => {});
+      } catch {
+        // 막혀도 게임은 그대로 된다
+      }
+    });
+  }
+
+  // ── 라운드 흐름 ──
+  /** @param {{ sector?: MapSector, rerolls?: number }} o */
+  async function startRound(o) {
+    const my = ++gen;
+    stopLoop();
+    rerollsLeft = o.rerolls ?? RULES.REROLLS_PER_ROUND;
+
+    setPhase('overview');
+    tracker.reset();
+    hud.clear();
+    result.hide();
+    roulette.hide();
+    renderer.clearReveal();
+    banner.hidden = false;
+    rerollBtn.hidden = true;
+    lockFlash.hidden = true;
+    questionText.textContent = SCAN_TEXT;
+    tmSector.textContent = 'SECTOR: 서울 전역 스캔';
+    setHint('구역과 룰을 뽑는 중…');
+    renderer.showOverview();
+
+    // 확대했을 때 화면에 N곳이 들어오도록 — 화면 비율과, 보통 크기 마커를 겹치지 않게 놓을 수 있는 수에 맞춘다(해석 결정 #11)
+    const planned =
+      o.sector ??
+      drawSector(nodes, {
+        random,
+        aspect: renderer.safeAspect(),
+        max: Math.max(RULES.SECTOR_MIN_PLACES, Math.min(RULES.SECTOR_MAX_PLACES, renderer.markerCapacity())),
+      });
+    const rule = spec.drawRule(sectorMembers(planned, nodes), random);
+    round = { sector: planned, members: sectorMembers(planned, nodes), rule, cartridge: roundCartridge(planned, rule) };
+
+    await sleep(RULES.OVERVIEW_MS);
+    if (my !== gen) return;
+
+    setPhase('roulette');
+    await roulette.spin({
+      title: spec.rouletteTitle,
+      reels: [{ kind: 'zone', items: decoyZones(planned), final: planned.sectorName }, ...spec.reels(rule)],
+      caption: `${planned.sectorName} · ${spec.caption(rule)}`,
+      durationMs: RULES.ROULETTE_MS,
+    });
+    if (my !== gen) return;
+    await sleep(ROULETTE_HOLD_MS);
+    if (my !== gen) return;
+    roulette.hide();
+
+    questionText.textContent = round.cartridge.question;
+    rerollBtn.hidden = rerollsLeft <= 0;
+    setPhase('zoom');
+    setHint('');
+    // 멤버는 줌하는 순간 확정한다 — 확대한 화면에 보이는 장소 전부(질문 줄 수로 HUD 높이가 달라져도 맞게)
+    const members = await renderer.zoomToSector(planned, activeNodes(nodes), { minCount: RULES.SECTOR_MIN_PLACES });
+    if (my !== gen) return;
+    const sector = { ...planned, sectorId: planned.sectorId.replace(/_\d+$/, `_${members.length}`), stationIds: members.map((n) => n.id) };
+    round = { sector, members, rule, cartridge: roundCartridge(sector, rule) };
+    tmSector.textContent = `SECTOR: ${sector.sectorName} (${members.length}곳)`;
+
+    tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
+    setPhase('pick');
+    // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
+    for (const t of input.activeTouches()) {
+      const m = toMap(t.x, t.y);
+      tracker.down(t.key, m.x, m.y);
+    }
+    startLoop();
+  }
+
+  /** 슬롯에서 스쳐 지나갈 가짜 구역 이름 @param {MapSector} sector */
+  function decoyZones(sector) {
+    const pool = nodes.filter((n) => n.id !== sector.stationIds[0]);
+    return Array.from({ length: DECOYS }, () => `${pool[Math.floor(random() * pool.length)].label} 일대`);
+  }
+
+  function startLoop() {
+    stopLoop();
+    const step = () => {
+      if (phase !== 'pick') return;
+      const t = tracker.tick();
+      drawHud(t.progress, t.locked);
+      if (t.justLocked) {
+        void onLocked();
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+
+  function stopLoop() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  /** @param {number} progress @param {boolean} locked */
+  function drawHud(progress, locked) {
+    const players = tracker.players();
+    renderer.setOccupancy(new Map(players.map((p) => [p.targetId, p.slot])));
+    hud.render(
+      players.map((p) => {
+        const c = renderer.mapToLocal(p.x, p.y);
+        const m = renderer.markerLocalPos(p.targetId);
+        return { key: p.key, slot: p.slot, x: c.x, y: c.y, tx: m?.x ?? null, ty: m?.y ?? null, label: byId.get(p.targetId)?.label ?? '' };
+      }),
+      progress,
+      locked,
+      { top: hudTop.offsetTop + hudTop.offsetHeight + 4, bottom: hudBottom.offsetTop - 4 },
+    );
+    // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터.
+    const n = players.length;
+    if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
+    else if (n < RULES.MIN_PLAYERS) setHint(`${n}명 인식 · 한 명 더 올려야 시작돼요`);
+    else if (locked) setHint(`${n}명 LOCKED`);
+    else setHint(`${n}명 인식 · 손을 떼지 마세요 · LOCKING ${Math.round(progress * 100)}%`);
+  }
+
+  /** 안내 문구 — 비어 있어도 자리는 남긴다(높이가 바뀌면 지도 배치가 문구 밑으로 깔린다). @param {string} text */
+  function setHint(text) {
+    if (text === lastHint) return;
+    lastHint = text;
+    hint.textContent = text || ' ';
+    hint.style.visibility = text ? 'visible' : 'hidden';
+  }
+
+  async function onLocked() {
+    const my = gen;
+    stopLoop();
+    setPhase('locked');
+    drawHud(1, true);
+    // 진동은 보너스다 — 시각 피드백이 기본(CLAUDE.md 7장). iOS Safari에는 vibrate가 없고,
+    // 크롬은 페이지에서 한 번이라도 탭(손을 뗌)한 뒤에만 허용한다(손가락을 올린 채 맞는 첫 락온은 진동 없음).
+    const activation = /** @type {{ hasBeenActive?: boolean } | undefined} */ (/** @type {any} */ (navigator).userActivation);
+    if (typeof navigator.vibrate === 'function' && (activation?.hasBeenActive ?? true)) {
+      try {
+        navigator.vibrate([70, 40, 140]);
+      } catch {
+        // 무시
+      }
+    }
+    lockFlash.hidden = false;
+    await sleep(LOCK_FLASH_MS);
+    if (my !== gen) return;
+    lockFlash.hidden = true;
+    reveal();
+  }
+
+  /** 장소별 기준 시각이 전체와 다르면 카드에 적는다 @param {SpotNode} node */
+  const timeNote = (node) => {
+    const t = node.meta?.ppltnTime;
+    return t && t !== data.updatedAt ? `${formatStamp(t)} 기준` : '';
+  };
+
+  function reveal() {
+    if (!round) return;
+    const r = round;
+    const ranked = rankPicks({ winCondition: r.rule.winCondition, targetValue: r.rule.targetValue, picks: tracker.picks(), nodes: score(r.members, r.rule) });
+    hud.clear();
+    banner.hidden = true; // 결과 패널 제목이 같은 내용을 보여 준다 — 지도 공간을 넓힌다
+    setPhase('reveal');
+    setHint('');
+    renderer.reveal(ranked, frameNodes(ranked.map((e) => e.node)));
+    const copy = spec.result(r.rule);
+    const done = result.show({
+      ranked,
+      winCondition: r.rule.winCondition,
+      sample,
+      updatedAt: data.updatedAt,
+      copy: { ...copy, details: (node) => [...copy.details(node), timeNote(node)] },
+    });
+    renderer.relayout(); // 결과 패널을 피해, 찍은 장소들에 맞춰 지도를 다시 맞춘다
+    void done.then(() => {
+      if (phase === 'reveal') renderer.revealValues();
+    });
+  }
+
+  await startRound({});
+}
+
+/**
+ * @param {HTMLElement} game @param {string} message @param {unknown} error
+ */
+function showFatal(game, message, error) {
+  if (error) console.error(error);
+  game.dataset.phase = 'error';
+  game.innerHTML = `
+    <div class="fatal" data-ui>
+      <p class="fatal-title">⚠ 관제 데이터 수신 실패</p>
+      <p class="fatal-msg"></p>
+      <div class="fatal-actions">
+        <button class="btn btn-primary" type="button" data-act="retry">다시 시도</button>
+        <a class="btn btn-ghost" href="${HUB_URL}">🏠 메인 허브</a>
+      </div>
+    </div>`;
+  /** @type {HTMLElement} */ (game.querySelector('.fatal-msg')).textContent = message;
+  game.querySelector('[data-act="retry"]')?.addEventListener('click', () => location.reload());
+}

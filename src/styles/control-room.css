@@ -397,6 +397,11 @@ body.hub {
   max-width: 560px;
 }
 
+/* 카드 글자는 오른쪽 위 그림(레이더·막대)보다 위에 그린다 — 설명이 그림 밑으로 지나가도 읽히게 */
+.card-play > :not(.card-radar, .card-bars) {
+  position: relative;
+}
+
 .card-meta {
   display: flex;
   flex-wrap: wrap;
@@ -419,6 +424,12 @@ body.hub {
   color: #04130D;
   font: 900 15px var(--font-mono);
   letter-spacing: 0.12em;
+}
+
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 14px;
 }
 
 .card-radar {
@@ -451,6 +462,46 @@ body.hub {
   border-radius: 50%;
   background: var(--live);
   box-shadow: 0 0 8px var(--live);
+}
+
+/* 인구 구성 카드 — 연령대 막대가 천천히 오르내린다(레이더 자리) */
+.card-bars {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  width: 104px;
+  height: 104px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: repeating-linear-gradient(to top, transparent 0 17px, rgba(16, 185, 129, 0.16) 17px 18px);
+}
+
+.card-bars i {
+  flex: 1;
+  height: var(--h);
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(to top, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.75));
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
+  transform-origin: bottom;
+  animation: bar-pulse 2.6s ease-in-out infinite alternate;
+}
+
+.card-bars i:nth-child(2n) {
+  animation-delay: -1.3s;
+}
+
+.card-bars i:nth-child(3n) {
+  animation-duration: 3.4s;
+}
+
+@keyframes bar-pulse {
+  to {
+    transform: scaleY(0.7);
+  }
 }
 
 .card-grid {
@@ -1290,9 +1341,24 @@ body.play {
 }
 
 /* 룰 이름은 명제 그대로라("18,400명에 가장 가까운 곳") 릴 폭을 넘으면 두 줄로 — 낱말 중간에서는 끊지 않는다(해석 결정 #19) */
-.reel-rule .reel-item {
+.reel-rule .reel-item,
+.reel-metric .reel-item {
   white-space: normal;
   word-break: keep-all;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* 릴 3개(crowd-mix: 구역 · 지표 · 룰) — 칸이 좁아 글씨를 한 단계 줄이고 구역 이름도 두 줄까지 쓴다 */
+.reels[data-count='3'] {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.reels[data-count='3'] .reel-item {
+  font-size: 18px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   line-height: 1.15;
   text-align: center;
 }

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 더블 랜덤 룰렛 — 구역(장소 수 + 중심)과 룰을 뽑는다. 랜덤은 여기에만 쓴다(해석 결정 #5).
+ * 더블 랜덤 룰렛 — 구역(장소 수 + 중심)과 룰을 뽑는다(crowd-mix는 지표도 — drawOne). 랜덤은 여기에만 쓴다(해석 결정 #5).
  * 난수는 주입받는다(테스트·재현용).
  */
 import { RULES, WIN_CONDITIONS } from './rules.js';
@@ -145,14 +145,39 @@ export function drawTarget(members, random = Math.random) {
 }
 
 /**
+ * BLACKJACK 타깃(비율용) — 구역 멤버 값의 최솟값~최댓값 사이에서 랜덤, step 단위로 반올림.
+ * 비율은 장소끼리 차이가 좁아서(예: 여성 비율 44~57%) 평균 ±30%로 뽑으면 대부분 값 범위 밖에 떨어진다.
+ * @param {SpotNode[]} members @param {() => number} [random] @param {number} [step]
+ */
+export function drawTargetWithin(members, random = Math.random, step = RULES.RATE_TARGET_STEP) {
+  const values = members.map((n) => n.metricValue);
+  const lo = Math.min(...values);
+  const v = lo + random() * (Math.max(...values) - lo);
+  return Math.round(Math.round(v / step) * step * 1e6) / 1e6; // 0.1 단위 곱셈의 부동소수점 꼬리를 없앤다
+}
+
+/**
+ * 목록에서 하나를 고르게 뽑는다(지표 룰렛 등).
+ * @template T @param {readonly T[]} items @param {() => number} [random]
+ * @returns {T}
+ */
+export function drawOne(items, random = Math.random) {
+  if (!items.length) throw new RangeError('뽑을 것이 없다');
+  return items[Math.floor(random() * items.length)];
+}
+
+/**
  * 룰 추첨: MAX · MIN · BLACKJACK 중 하나.
- * @param {SpotNode[]} members @param {{ random?: () => number }} [opts]
+ * @param {SpotNode[]} members
+ * @param {{ random?: () => number, target?: (members: SpotNode[], random: () => number) => number }} [opts]
+ *   target: BLACKJACK 타깃을 뽑는 함수(기본 drawTarget — 평균 부근의 읽기 좋은 수)
  * @returns {RoundRule}
  */
 export function drawRule(members, opts = {}) {
   const random = opts.random ?? Math.random;
+  const target = opts.target ?? drawTarget;
   const winCondition = WIN_CONDITIONS[Math.floor(random() * WIN_CONDITIONS.length)];
-  return winCondition === 'target_closest' ? { winCondition, targetValue: drawTarget(members, random) } : { winCondition };
+  return winCondition === 'target_closest' ? { winCondition, targetValue: target(members, random) } : { winCondition };
 }
 
 /**

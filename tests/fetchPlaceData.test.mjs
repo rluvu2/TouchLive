@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buildOutputs, isOutage, kstNowStamp, kstToIso, makeSampleNodes, needsRefresh, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
+import { AGE_FIELDS, buildOutputs, isOutage, kstNowStamp, kstToIso, makeSampleNodes, needsRefresh, normalizeRow, parseResponse, validateOutputs } from '../scripts/fetch_place_data.mjs';
 
 // 실제 응답(공개 sample 키, 광화문·덕수궁)
 const fixture = readFileSync(new URL('./fixtures/citydata_ppltn_sample.json', import.meta.url), 'utf8');
@@ -22,6 +22,34 @@ test('정상 응답을 SpotNode로 정규화한다', () => {
   assert.equal(node.tieBreakerValue, Math.round(((node.metricValue * node.meta.rate2030) / 100) * 10) / 10);
   assert.match(node.meta.ppltnTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+09:00$/);
   assert.deepEqual([node.svgX, node.svgY], [gwanghwamun.x, gwanghwamun.y]);
+  // crowd-mix용 비율 — 연령대 8칸(0~9세 … 70대 이상)과 여성 비율
+  assert.deepEqual(node.meta.ageRates, AGE_FIELDS.map((f) => Number(row[f])));
+  assert.equal(node.meta.femaleRate, Number(row.FEMALE_PPLTN_RATE));
+});
+
+test('비율이 비거나 이상하면 그 비율만 null이다(인구 값은 그대로 쓴다)', () => {
+  const { row } = parseResponse(fixture);
+  const noAge = normalizeRow(gwanghwamun, { ...row, PPLTN_RATE_40: '' });
+  assert.equal(noAge.meta.ageRates, null);
+  assert.equal(noAge.meta.femaleRate, Number(row.FEMALE_PPLTN_RATE));
+  assert.equal(noAge.metricValue, (Number(row.AREA_PPLTN_MIN) + Number(row.AREA_PPLTN_MAX)) / 2);
+  assert.equal(normalizeRow(gwanghwamun, { ...row, PPLTN_RATE_0: '120' }).meta.ageRates, null);
+  assert.equal(normalizeRow(gwanghwamun, { ...row, FEMALE_PPLTN_RATE: '-' }).meta.femaleRate, null);
+});
+
+test('비율 필드가 없는 예전 형식이나 잘못된 비율은 검증에서 거부한다(null은 통과)', () => {
+  const nodes = makeSampleNodes(places, '2026-11-30 15:55');
+  /** @param {(meta: Record<string, any>) => void} edit */
+  const problemsWith = (edit) => {
+    const copy = structuredClone(nodes);
+    edit(copy[0].meta);
+    return validateOutputs(buildOutputs(copy, 'live', 121), placeIds).join();
+  };
+  assert.match(problemsWith((m) => delete m.ageRates), /연령대 비율 오류/);
+  assert.match(problemsWith((m) => delete m.femaleRate), /성별 비율 오류/);
+  assert.match(problemsWith((m) => (m.ageRates = m.ageRates.slice(0, 7))), /연령대 비율 오류/);
+  assert.match(problemsWith((m) => (m.femaleRate = 101)), /성별 비율 오류/);
+  assert.equal(problemsWith((m) => ((m.ageRates = null), (m.femaleRate = null))), '');
 });
 
 test('샘플 키 함정: 강남역을 요청했는데 광화문·덕수궁이 오면 거부한다', () => {
@@ -59,6 +87,11 @@ test('샘플은 매번 같은 값이고 검증을 통과한다', () => {
   assert.deepEqual(validateOutputs(out, placeIds), []);
   assert.equal(out.meta.activeCount, 121);
   assert.equal(Object.values(out.meta.levelCounts).reduce((s, n) => s + n, 0), 121);
+  for (const n of a) {
+    const sum = n.meta.ageRates.reduce((s, v) => s + v, 0);
+    assert.ok(Math.abs(sum - 100) < 0.6, `${n.id} 연령대 합 ${sum}`);
+    assert.ok(n.meta.femaleRate >= 36 && n.meta.femaleRate <= 64, `${n.id} 여성 비율`);
+  }
 });
 
 test('유효 장소가 90% 미만이거나 목록 밖 장소가 있으면 검증 실패', () => {

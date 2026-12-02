@@ -18,6 +18,7 @@
 /** @type {Readonly<Record<string, CartridgeEntry>>} */
 export const CARTRIDGES = Object.freeze({
   hotspot: { title: '서울 핫플 실시간 인구 내기', load: () => import('./hotspot/hotspotGame.js') },
+  'crowd-mix': { title: '서울 핫플 인구 구성 내기', load: () => import('./crowd-mix/crowdMixGame.js') },
 });
 
 /** @param {string | null} id */

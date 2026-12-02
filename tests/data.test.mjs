@@ -1,4 +1,4 @@
-// 데이터 계약 점검 — 실데이터 표본(tests/fixtures, 2026-12-01 11:10 기준)이 계약(CLAUDE.md 5장)을 지키고 지오 자산과 맞는지 본다.
+// 데이터 계약 점검 — 실데이터 표본(tests/fixtures, 2026-12-02 11:35 기준)이 계약(CLAUDE.md 5장)을 지키고 지오 자산과 맞는지 본다.
 // 실시간 데이터(public/data)는 커밋하지 않는다(해석 결정 #18). 지오 자산이나 정규화가 바뀌면 실데이터를 받아 표본을 다시 복사한다.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

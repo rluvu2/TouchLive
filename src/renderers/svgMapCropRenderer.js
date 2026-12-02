@@ -7,7 +7,7 @@
  * - 붙어 있는 장소는 마커를 벌려 그리고 실제 위치와 지시선으로 잇는다. 스냅 대상은 이 표시 위치다(해석 결정 #12).
  * - 게임 규칙은 판단하지 않는다. 값(metricValue)은 reveal() 이후에만 그린다.
  */
-import { formatCount } from './format.js';
+import { formatValue } from './format.js';
 
 /** @typedef {import('../engine/types.js').GeoAsset} GeoAsset */
 /** @typedef {import('../engine/types.js').SpotNode} SpotNode */
@@ -430,7 +430,7 @@ export class SvgMapCropRenderer {
       s.el.style.setProperty('--c', `var(--player-${e.slot + 1})`);
       const tag = s.el.querySelector('.marker-tag');
       const rank = e.isLast ? '꼴찌' : `${e.rank}위`;
-      if (tag) tag.textContent = compact ? rank : `${rank} · ${formatCount(e.node.metricValue)}${e.node.metricUnit}`;
+      if (tag) tag.textContent = compact ? rank : `${rank} · ${formatValue(e.node.metricValue, e.node.metricUnit)}`;
     }
   }
 

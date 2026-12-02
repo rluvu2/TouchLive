@@ -15,6 +15,8 @@ export const RULES = Object.freeze({
   REROLLS_PER_ROUND: 1,
   /** BLACKJACK 타깃 = 구역 활성 장소 평균 × (1 ± 이 값) 안에서 랜덤 */
   BLACKJACK_TARGET_SPREAD: 0.3,
+  /** 비율 지표(crowd-mix)의 BLACKJACK 타깃 = 구역 값의 최소~최대 사이에서 랜덤, 이 단위(%p)로 반올림 */
+  RATE_TARGET_STEP: 0.5,
 });
 
 /** 승리 조건 — 명세의 MAX · MIN · BLACKJACK. 화면 문구는 카트리지가 정한다(해석 결정 #19). @type {ReadonlyArray<import('./types.js').WinConditionType>} */

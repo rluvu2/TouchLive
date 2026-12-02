@@ -1,5 +1,6 @@
 // @ts-check
 // 서울시 실시간 인구(주요 121장소) → public/data/places_live.json · meta.json (CLAUDE.md 9장)
+// - 인구 구간과 함께 연령대·성별 비율도 담는다 — 두 게임(hotspot · crowd-mix)이 같은 파일을 쓴다(해석 결정 #23).
 // - 결과는 커밋하지 않는다(.gitignore). 배포 워크플로가 Pages 배포본에만 넣는다(해석 결정 #18).
 // - 실데이터에는 SEOUL_API_KEY가 필요하다. 공개 sample 키는 어떤 장소를 요청해도 광화문·덕수궁만 돌려줘서 쓰지 않는다.
 // - 응답의 장소 코드가 요청과 같은지 확인하고, 검증을 통과해야만 쓴다. 키 없음·API 오류·검증 실패면 기존 JSON을 그대로 둔다.
@@ -37,6 +38,8 @@ export const CARTRIDGE_HEAD = Object.freeze({
   attribution: '본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다.',
 });
 export const CONGEST_LEVELS = Object.freeze(['여유', '보통', '약간 붐빔', '붐빔']);
+/** 연령대 비율 원천 필드 — 0~9세 · 10대 · 20대 · 30대 · 40대 · 50대 · 60대 · 70대 이상(meta.ageRates의 순서) */
+export const AGE_FIELDS = Object.freeze(['PPLTN_RATE_0', 'PPLTN_RATE_10', 'PPLTN_RATE_20', 'PPLTN_RATE_30', 'PPLTN_RATE_40', 'PPLTN_RATE_50', 'PPLTN_RATE_60', 'PPLTN_RATE_70']);
 
 /** @typedef {{ id: string, name: string, category: string, x: number, y: number }} PlaceRef */
 /** @typedef {{ data: Record<string, any>, meta: Record<string, any> }} Outputs */
@@ -47,6 +50,8 @@ const toNum = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.tri
 const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits;
 /** @param {unknown} s */
 const isKstIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/.test(s);
+/** 비율(%) 값인가 @param {unknown} v */
+const isRate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
 /**
  * "2026-11-30 15:55"(KST) → "2026-11-30T15:55:00+09:00". 형식이 다르면 null.
@@ -108,6 +113,7 @@ export function parseResponse(text) {
 /**
  * 원천 행 → SpotNode(명세 §4). 요청한 장소와 다른 응답(샘플 키 함정)은 거부한다.
  * metricValue = 인구 구간 중앙값, tieBreakerValue = 중앙값 × 2030 비율(해석 결정 #6).
+ * meta.ageRates(연령대 8칸) · meta.femaleRate는 crowd-mix가 쓴다. 값이 하나라도 비면 null이다(그 장소는 crowd-mix에서만 빠진다).
  * @param {PlaceRef} place
  * @param {Record<string, any>} row
  */
@@ -135,7 +141,17 @@ export function normalizeRow(place, row) {
     metricUnit: '명',
   };
   if (rate2030 !== null) node.tieBreakerValue = round((metricValue * rate2030) / 100, 1);
-  node.meta = { congestLevel: String(row.AREA_CONGEST_LVL ?? '').trim(), ppltnMin: min, ppltnMax: max, rate2030, ppltnTime };
+  const ages = AGE_FIELDS.map((f) => toNum(row[f]));
+  const female = toNum(row.FEMALE_PPLTN_RATE);
+  node.meta = {
+    congestLevel: String(row.AREA_CONGEST_LVL ?? '').trim(),
+    ppltnMin: min,
+    ppltnMax: max,
+    rate2030,
+    ageRates: ages.every(isRate) ? ages.map((v) => round(v, 1)) : null,
+    femaleRate: isRate(female) ? round(female, 1) : null,
+    ppltnTime,
+  };
   return node;
 }
 
@@ -182,6 +198,13 @@ export function validateOutputs({ data, meta }, placeIds) {
     if (n.tieBreakerValue !== undefined && !Number.isFinite(n.tieBreakerValue)) problems.push(`${at}: tieBreakerValue 오류`);
     if (n.metricUnit !== '명') problems.push(`${at}: metricUnit 오류`);
     if (!isKstIso(n.meta?.ppltnTime)) problems.push(`${at}: 기준 시각 오류`);
+    // 비율은 장소마다 비어 있을 수 있다(null). 필드가 아예 없으면 예전 형식이라 받지 않는다 — 워크플로가 121곳을 새로 받는다.
+    const m = n.meta && typeof n.meta === 'object' ? n.meta : {};
+    const ages = m.ageRates;
+    if (!('ageRates' in m) || (ages !== null && !(Array.isArray(ages) && ages.length === AGE_FIELDS.length && ages.every(isRate)))) {
+      problems.push(`${at}: 연령대 비율 오류`);
+    }
+    if (!('femaleRate' in m) || (m.femaleRate !== null && !isRate(m.femaleRate))) problems.push(`${at}: 성별 비율 오류`);
   }
   if (meta.source !== 'live' && meta.source !== 'sample') problems.push('meta.source 오류');
   if (meta.updatedAt !== data.updatedAt) problems.push('meta.updatedAt이 데이터와 다르다');
@@ -197,6 +220,8 @@ const SAMPLE_RANGE = {
   발달상권: [2000, 45000],
   공원: [300, 25000],
 };
+/** 샘플 연령대 분포의 기본 비중(AGE_FIELDS 순서, 임의) — 장소마다 흔들어 합이 100이 되게 맞춘다 */
+const SAMPLE_AGE_BASE = Object.freeze([5, 7, 17, 19, 18, 15, 11, 8]);
 
 /** 장소 id로 고정한 난수 — 같은 목록이면 매번 같은 샘플이 나온다. @param {string} str */
 function seededRandom(str) {
@@ -228,14 +253,18 @@ export function makeSampleNodes(places, kstStamp) {
     const step = v >= 20000 ? 2000 : v >= 5000 ? 1000 : v >= 1000 ? 500 : 100;
     const min = Math.floor(v / step) * step;
     const level = t < 0.35 ? '여유' : t < 0.6 ? '보통' : t < 0.82 ? '약간 붐빔' : '붐빔';
+    const weights = SAMPLE_AGE_BASE.map((w) => w * (0.4 + rnd() * 1.2));
+    const total = weights.reduce((s, w) => s + w, 0);
+    const female = round(36 + rnd() * 28, 1);
     return normalizeRow(p, {
       AREA_CD: p.id,
       AREA_NM: p.name,
       AREA_CONGEST_LVL: level,
       AREA_PPLTN_MIN: String(min),
       AREA_PPLTN_MAX: String(min + step),
-      PPLTN_RATE_20: String(round(10 + rnd() * 25, 1)),
-      PPLTN_RATE_30: String(round(12 + rnd() * 20, 1)),
+      ...Object.fromEntries(AGE_FIELDS.map((f, i) => [f, String(round((weights[i] / total) * 100, 1))])),
+      FEMALE_PPLTN_RATE: String(female),
+      MALE_PPLTN_RATE: String(round(100 - female, 1)),
       PPLTN_TIME: kstStamp,
     });
   });

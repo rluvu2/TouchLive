@@ -2,11 +2,22 @@
 /**
  * 결과 발표(명세 §5.6) — LED 카운트업 · 순위 카드(1위 면제 ~ 꼴찌 당첨) · 버튼 3종.
  * 순위는 scoringEngine이 정했다. 여기서는 보여 주고 왜 그렇게 됐는지 설명만 한다.
+ * 게임마다 다른 말(제목·값 설명·카드 아랫줄·동점 설명)은 카트리지가 ResultCopy로 넘긴다.
  */
-import { formatCount, formatStamp } from './format.js';
+import { formatDiff, formatMetric, formatStamp } from './format.js';
 
 /** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
+/** @typedef {import('../engine/types.js').SpotNode} SpotNode */
 /** @typedef {import('../engine/types.js').WinConditionType} WinConditionType */
+
+/**
+ * 결과 화면의 게임별 문구.
+ * @typedef {Object} ResultCopy
+ * @property {string} title                         1위 기준 — 예: "실시간 인구가 가장 많은 곳이 1위"
+ * @property {string} note                          값 설명(높이가 낮은 화면에서는 숨는다)
+ * @property {string} tieBreak                      1차 값이 같아 2차로 가렸을 때 카드에 적는 말 — 예: "동점 → 2030 인구로 가림"
+ * @property {(node: SpotNode) => string[]} details 카드 아랫줄 조각(인구 구간 등). 빈 문자열은 건너뛴다
+ */
 
 const COUNT_UP_MS = 1300;
 
@@ -82,8 +93,8 @@ export class ResultView {
   }
 
   /**
-   * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, targetValue?: number, sample: boolean, updatedAt?: string }} o
-   *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보이고, 장소별 시각이 이와 다를 때만 카드에 적는다
+   * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, sample: boolean, updatedAt?: string, copy: ResultCopy }} o
+   *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보인다
    * @returns {Promise<void>} 카운트업이 끝나면
    */
   show(o) {
@@ -93,33 +104,21 @@ export class ResultView {
     const scoreCount = new Map();
     for (const e of o.ranked) scoreCount.set(e.score, (scoreCount.get(e.score) ?? 0) + 1);
     const hasLoser = o.ranked.some((e) => e.isLast);
-    const target = o.targetValue ?? 0;
-
-    const title =
-      o.winCondition === 'highest'
-        ? '실시간 인구가 가장 많은 곳이 1위'
-        : o.winCondition === 'lowest'
-          ? '실시간 인구가 가장 적은 곳이 1위'
-          : `${formatCount(target)}명에 가장 가까운 곳이 1위`;
 
     const cards = o.ranked
       .map((e) => {
         const shared = (rankCount.get(e.rank) ?? 0) > 1 ? '공동 ' : '';
         const badge = e.isLast ? `${shared}꼴찌<small>당첨</small>` : e.isFirst ? `${shared}1위<small>면제</small>` : `${shared}${e.rank}위`;
-        const m = e.node.meta;
+        const unit = e.node.metricUnit;
         // 조각마다 줄바꿈을 막아 "16,000~18,/000명"처럼 숫자가 쪼개지지 않게 한다.
-        const sub = [
-          m?.congestLevel,
-          m ? `${formatCount(m.ppltnMin)}~${formatCount(m.ppltnMax)}명` : '',
-          m?.rate2030 != null ? `2030 ${m.rate2030}%` : '',
-          m && m.ppltnTime !== o.updatedAt ? `${formatStamp(m.ppltnTime)} 기준` : '',
-        ]
+        const sub = o.copy
+          .details(e.node)
           .filter(Boolean)
-          .map((part) => `<span class="nw">${esc(String(part))}</span>`)
+          .map((part) => `<span class="nw">${esc(part)}</span>`)
           .join(' · ');
         // 타깃과의 차이는 값 아래에 짧게, 동점 설명은 동점일 때만 아랫줄에 — 카드가 길어지지 않게.
-        const diff = o.winCondition === 'target_closest' ? `<div class="rank-diff">차이 ${formatCount(e.score)}명</div>` : '';
-        const tie = (scoreCount.get(e.score) ?? 0) > 1 ? ((rankCount.get(e.rank) ?? 0) > 1 ? '완전 동률' : '동점 → 2030 인구로 가림') : '';
+        const diff = o.winCondition === 'target_closest' ? `<div class="rank-diff">차이 ${esc(formatDiff(e.score, unit))}</div>` : '';
+        const tie = (scoreCount.get(e.score) ?? 0) > 1 ? ((rankCount.get(e.rank) ?? 0) > 1 ? '완전 동률' : o.copy.tieBreak) : '';
         const cls = `rank-card${e.isFirst ? ' is-first' : ''}${e.isLast ? ' is-last' : ''}${tie ? ' has-note' : ''}`;
         return `
         <li class="${cls}" style="--c: var(--player-${e.slot + 1})">
@@ -128,7 +127,7 @@ export class ResultView {
             <div class="rank-place"><span class="rank-chip">P${e.slot + 1}</span><span class="rank-name">${esc(e.node.label)}</span></div>
             <div class="rank-sub">${sub}</div>
           </div>
-          <div class="rank-value"><span class="led" data-to="${e.node.metricValue}">0</span><small>${esc(e.node.metricUnit)}</small>${diff}</div>
+          <div class="rank-value"><span class="led" data-to="${e.node.metricValue}" data-unit="${esc(unit)}">0</span><small>${esc(unit)}</small>${diff}</div>
           ${tie ? `<div class="rank-note">${esc(tie)}</div>` : ''}
           ${e.isLast ? '<span class="rank-stamp" aria-hidden="true">당첨!</span>' : ''}
         </li>`;
@@ -140,8 +139,8 @@ export class ResultView {
       <section class="result-panel" aria-label="결과 발표">
         <header class="result-head">
           <p class="result-kicker">RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
-          <h2 class="result-title">${esc(hasLoser ? title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>
-          <p class="result-note">값은 인구 구간의 중앙값이에요. 같으면 2030 인구(추정)로 가립니다.</p>
+          <h2 class="result-title">${esc(hasLoser ? o.copy.title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>
+          <p class="result-note">${esc(o.copy.note)}</p>
           ${o.sample ? '<p class="result-sample">샘플 데이터(실제 값 아님)</p>' : ''}
         </header>
         <ol class="rank-list">${cards}</ol>
@@ -160,7 +159,7 @@ export class ResultView {
       /** @param {number} now */
       const step = (now) => {
         const k = ms ? Math.min(1, (now - t0) / ms) : 1;
-        for (const el of leds) el.textContent = formatCount(Number(el.dataset.to) * easeOutCubic(k));
+        for (const el of leds) el.textContent = formatMetric(Number(el.dataset.to) * easeOutCubic(k), el.dataset.unit ?? '');
         if (k < 1) {
           this.raf = requestAnimationFrame(step);
           return;

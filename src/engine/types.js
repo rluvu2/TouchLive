@@ -23,12 +23,14 @@
  */
 
 /**
- * hotspot 장소 부가 정보.
+ * 장소 부가 정보 — places_live.json의 meta. hotspot · crowd-mix가 함께 쓴다(해석 결정 #23).
  * @typedef {Object} PlaceMeta
  * @property {string} congestLevel       여유 · 보통 · 약간 붐빔 · 붐빔
  * @property {number} ppltnMin
  * @property {number} ppltnMax
  * @property {number | null} rate2030    20·30대 비율(%)
+ * @property {number[] | null} ageRates  연령대 비율(%) 8칸: 0~9세 · 10대 · 20대 · 30대 · 40대 · 50대 · 60대 · 70대 이상. 하나라도 비면 null
+ * @property {number | null} femaleRate  여성 비율(%)
  * @property {string} ppltnTime          원천 기준 시각(ISO 8601, +09:00)
  */
 
@@ -64,6 +66,7 @@
  * @typedef {Object} RoundRule
  * @property {WinConditionType} winCondition
  * @property {number} [targetValue]      BLACKJACK일 때만
+ * @property {string} [metric]           지표 id — 판마다 지표도 뽑는 게임(crowd-mix)만, 예: "age20"
  */
 
 /**

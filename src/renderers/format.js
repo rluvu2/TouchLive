@@ -11,6 +11,7 @@ const KST_PARTS = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23',
 });
 const NUMBER = new Intl.NumberFormat('ko-KR');
+const DECIMAL_1 = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** @param {Date} d */
 function kstParts(d) {
@@ -36,3 +37,15 @@ export function formatStamp(iso, now = new Date()) {
 
 /** @param {number} n */
 export const formatCount = (n) => NUMBER.format(Math.round(n));
+
+/**
+ * 값의 숫자 부분 — 비율(%)은 소수 한 자리("22.4"), 그 밖은 정수에 천 단위 쉼표("18,400").
+ * @param {number} n @param {string} unit
+ */
+export const formatMetric = (n, unit) => (unit === '%' ? DECIMAL_1.format(n) : formatCount(n));
+
+/** 값과 단위 — "22.4%" · "18,400명" @param {number} n @param {string} unit */
+export const formatValue = (n, unit) => `${formatMetric(n, unit)}${unit}`;
+
+/** 두 값의 차이 — 비율끼리의 차이는 %p("1.5%p"), 그 밖은 값과 같은 단위 @param {number} n @param {string} unit */
+export const formatDiff = (n, unit) => `${formatMetric(n, unit)}${unit === '%' ? '%p' : unit}`;
