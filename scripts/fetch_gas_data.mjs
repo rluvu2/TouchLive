@@ -540,12 +540,15 @@ export function recordLedger(ledger, slot, calls, o = {}) {
   return { day, calls: base + calls, slot, attempts: triesFor(ledger, slot, o.rev) + (o.attempt ? 1 : 0), rev: o.rev ?? '' };
 }
 
+/** 오피넷 키 모양 — 영문·숫자 10자(2026-12-02 발급 키). 오피넷이 키 형식을 바꾸면 여기를 고친다 */
+export const OPINET_KEY_PATTERN = /^[A-Za-z0-9]{10}$/;
+
 /**
- * 키 모양 — 값은 어디에도 남기지 않고 모양만 말한다. 오피넷 키는 영문·숫자 10자다(2026-12-02 발급 키).
+ * 키 모양 — 값은 어디에도 남기지 않고 모양만 말한다.
  * @param {string} key
  */
 export function keyShape(key) {
-  if (/^[A-Za-z0-9]{10}$/.test(key)) return '영문·숫자 10자(정상 모양)';
+  if (OPINET_KEY_PATTERN.test(key)) return '영문·숫자 10자(정상 모양)';
   return `정상 모양이 아니다(${key.length}자${/[^A-Za-z0-9]/.test(key) ? ', 영문·숫자 아닌 글자 있음' : ''} — 따옴표나 "OPINET_API_KEY=" 없이 키 값만 넣는다)`;
 }
 
@@ -835,6 +838,14 @@ async function main() {
     const rev = process.env.GITHUB_SHA ?? '';
     if (!force && stored?.meta.source === 'live' && !needsGasRefresh(stored.data.updatedAt, now)) {
       console.log(`이번 반영분(${slot})은 이미 받았다(저장 ${stored.data.updatedAt}) — 수집하지 않는다.`);
+      return;
+    }
+    // 오피넷 키 모양이 아니면(예: Secret에 서울시 30자 키) 부르지 않는다 — 시도 수·호출 수에도 넣지 않아서
+    // Secret을 고치면 다음 실행(5분 안)이 바로 받는다(2026-12-02 첫 배포 때 실제로 있었던 일).
+    if (!OPINET_KEY_PATTERN.test(key)) {
+      const msg = `OPINET_API_KEY가 오피넷 키 모양이 아니다 — ${keyShape(key)}. 다른 키(예: 서울시 30자 키)가 들어갔는지 본다. 부르지 않고 기존 JSON을 그대로 둔다.`;
+      console.error(process.env.GITHUB_ACTIONS ? `::error::${msg}` : msg);
+      process.exitCode = 1;
       return;
     }
     if (stateDir) {

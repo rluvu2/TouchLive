@@ -9,6 +9,7 @@ import {
   COVER_RADIUS_M,
   DAILY_CALL_BUDGET,
   MAX_ATTEMPTS_PER_SLOT,
+  OPINET_KEY_PATTERN,
   buildGasOutputs,
   canAttempt,
   clipName,
@@ -218,8 +219,11 @@ test('호출 장부: 새 커밋이 배포되면 그 반영분 시도 수를 0부
   assert.equal(canAttempt({ day: '2026-12-02', calls: 3, slot, attempts: 3 }, slot, { now, rev: 'bbb' }).ok, true);
 });
 
-test('키 모양 점검은 값을 드러내지 않고 모양만 말한다', () => {
+test('키 모양 점검은 값을 드러내지 않고 모양만 말한다 — 오피넷 키 모양이 아니면 부르지 않는다', () => {
+  assert.equal(OPINET_KEY_PATTERN.test('F123456789'), true);
+  assert.equal(OPINET_KEY_PATTERN.test('a'.repeat(30)), false); // 서울시 키(30자)가 잘못 들어간 경우
   assert.equal(keyShape('F123456789'), '영문·숫자 10자(정상 모양)');
+  assert.match(keyShape('a'.repeat(30)), /^정상 모양이 아니다\(30자 —/);
   const quoted = keyShape('"F123456789"');
   assert.match(quoted, /12자, 영문·숫자 아닌 글자 있음/);
   assert.ok(!quoted.includes('123456789'));
