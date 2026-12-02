@@ -2,11 +2,13 @@
 /**
  * 허브(index.html) — 라이브 티커와 준비 중 카드.
  * 티커는 장소별 수치를 보이지 않는다(미결 #2 기본안: 갱신 시각과 등급별 장소 수만 — MAX/MIN 정답 힌트 방지).
+ * 기름값(gas-sniper)도 가격 없이 반영 시각과 주유소 수만 보인다.
  */
 import { createDataAdapter } from '../adapters/dataAdapter.js';
-import { formatStamp } from '../renderers/format.js';
+import { formatCount, formatStamp } from '../renderers/format.js';
 
 /** @typedef {import('../engine/types.js').DataMeta} DataMeta */
+/** @typedef {import('../engine/types.js').GasMeta} GasMeta */
 
 const TOAST_MS = 2400;
 const adapter = createDataAdapter();
@@ -20,6 +22,8 @@ initSoonCards();
 async function initTicker() {
   const status = byId('ticker-status');
   const label = byId('ticker-label');
+  /** @type {Promise<GasMeta | null>} 기름값 메타는 없어도 된다(첫 수집 전) */
+  const gasMeta = adapter.loadData('gas_meta').catch(() => null);
   try {
     /** @type {DataMeta} */
     const meta = await adapter.loadData('meta');
@@ -33,6 +37,10 @@ async function initTicker() {
       `붐빔 ${lv['붐빔'] ?? 0} · 약간 붐빔 ${lv['약간 붐빔'] ?? 0} · 보통 ${lv['보통'] ?? 0} · 여유 ${lv['여유'] ?? 0}곳`,
     ];
     if (sample) parts.unshift('샘플 데이터(실제 값 아님)');
+    const gas = await gasMeta;
+    if (gas?.updatedAt && Number.isFinite(gas.stationCount)) {
+      parts.push(`기름값 ${formatStamp(gas.updatedAt)} 반영 · 서울 주유소 ${formatCount(gas.stationCount)}곳${gas.source === 'sample' ? '(샘플)' : ''}`);
+    }
     setTicker(parts.join('   ◆   '), true);
   } catch {
     status.dataset.state = 'standby';

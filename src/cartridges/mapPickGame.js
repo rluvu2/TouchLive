@@ -1,14 +1,14 @@
 // @ts-check
 /**
- * 지도 찍기 게임의 공용 진행(조립 + 상태 머신) — hotspot · crowd-mix가 함께 쓴다(해석 결정 #23).
+ * 지도 찍기 게임의 공용 진행(조립 + 상태 머신) — hotspot · crowd-mix · gas-sniper가 함께 쓴다(해석 결정 #23 · #24).
  * 전체 지도(0.8초) → 룰렛(1.5초) → 구역 줌인 → 선택·락온 → 발표.
- * 게임마다 다른 것(고를 수 있는 장소 · 룰 뽑기 · 판정 값 · 문구)은 MapPickSpec으로 받는다.
+ * 게임마다 다른 것(데이터 · 고를 수 있는 장소 · 룰 뽑기 · 판정 값 · 문구)은 MapPickSpec으로 받는다.
  * 규칙 판단은 engine/, 그리기는 renderers/, 데이터는 adapters/가 한다. 여기에는 흐름만 둔다.
  * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
  */
 import { HUB_URL } from '../config.js';
 import { RULES } from '../engine/rules.js';
-import { activeNodes, buildRound, drawSector, frameNodes, sectorMembers } from '../engine/rouletteEngine.js';
+import { activeNodes, buildRound, drawSector, frameNodes, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
 import { rankPicks } from '../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker } from '../engine/touchController.js';
 import { formatStamp } from '../renderers/format.js';
@@ -31,10 +31,15 @@ import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
 /** @typedef {'loading' | 'overview' | 'roulette' | 'zoom' | 'pick' | 'locked' | 'reveal'} Phase */
 
 /**
- * 게임마다 다른 것. 데이터는 모두 places_live.json(121곳)과 지오 자산을 쓴다.
+ * 게임마다 다른 것. 지도는 모두 지오 자산(121곳 영역)을 쓰고, 데이터는 기본 places_live.json(121곳)이다.
  * @typedef {Object} MapPickSpec
  * @property {string} id                                   카트리지 id — 라운드 GameCartridge에 쓴다
  * @property {string} title
+ * @property {string} [dataset]                             실시간 데이터 이름(기본 places_live) — public/data/<이름>.json
+ * @property {string} [metaDataset]                         SAMPLE 표시에 쓰는 메타(기본 meta)
+ * @property {string} [scanText]                            전체 지도에서 룰렛을 뽑는 동안의 질문 자리 문구(기본 "서울 주요 121곳 실시간 관측 중…")
+ * @property {number} [staleMs]                             이보다 오래된 데이터는 갱신 시각을 앰버로(기본 3시간)
+ * @property {(center: SpotNode) => string} [zoneName]      구역 이름 — 중심 장소로 짓는다(기본 "<이름> 일대")
  * @property {(data: CartridgeData) => SpotNode[]} [places] 고를 수 있는 장소(기본: data.nodes). 빠진 장소는 지도에 영역만 보인다
  * @property {(members: SpotNode[], random: () => number) => RoundRule} drawRule  구역 멤버를 보고 이번 판 룰을 뽑는다
  * @property {(nodes: SpotNode[], rule: RoundRule) => SpotNode[]} [score]        이 룰로 판정할 값(metricValue · metricUnit · tieBreakerValue)을 채운 노드(기본: 그대로)
@@ -53,7 +58,7 @@ const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시�
 const LOCK_FLASH_MS = 800;
 const SNAP_HYSTERESIS_PX = 16;
 const PIN_HIT_PX = 30;
-const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로
+const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로(게임이 staleMs로 바꿀 수 있다)
 const DECOYS = 10;
 const REEL_SPINS = 12; // 릴에서 스쳐 지나가는 이름 수
 
@@ -70,7 +75,7 @@ const TEMPLATE = `
   <header class="hud-top" data-ui>
     <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
     <section class="question-banner">
-      <p class="question-text">${SCAN_TEXT}</p>
+      <p class="question-text"></p>
       <button class="reroll-btn" type="button" hidden>🔄 구역/룰 다시 뽑기</button>
     </section>
     <button class="icon-btn fullscreen-btn" type="button" aria-label="전체 화면" hidden>⛶</button>
@@ -99,11 +104,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function mountMapPickGame(root, ctx, spec) {
   const random = ctx.random ?? Math.random;
   const score = spec.score ?? ((/** @type {SpotNode[]} */ list) => list);
+  const scanText = spec.scanText ?? SCAN_TEXT;
+  const zoneName = spec.zoneName ?? defaultZoneName;
   root.innerHTML = TEMPLATE;
   const game = /** @type {HTMLElement} */ (root.querySelector('.game'));
   const stage = new LandscapeStage(game);
   /** 무대 안 요소 — 받는 쪽이 타입을 적으면(예: HTMLButtonElement) 그 타입으로 본다 @template {HTMLElement} T @param {string} sel @returns {T} */
   const $ = (sel) => /** @type {T} */ (/** @type {unknown} */ (game.querySelector(sel)));
+  $('.question-text').textContent = scanText;
 
   /** @type {CartridgeData} */
   let data;
@@ -113,9 +121,9 @@ export async function mountMapPickGame(root, ctx, spec) {
   let meta;
   try {
     [data, geo, meta] = await Promise.all([
-      ctx.adapter.loadData(DATASET),
+      ctx.adapter.loadData(spec.dataset ?? DATASET),
       ctx.adapter.loadAsset(GEO_ASSET),
-      ctx.adapter.loadData(META).catch(() => null),
+      ctx.adapter.loadData(spec.metaDataset ?? META).catch(() => null),
     ]);
   } catch (e) {
     showFatal(game, '실시간 데이터를 불러오지 못했습니다.', e);
@@ -148,7 +156,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   game.classList.toggle('is-sample', sample);
   tmLive.textContent = sample ? 'SAMPLE' : 'LIVE';
   tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
-  game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > STALE_MS);
+  game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > (spec.staleMs ?? STALE_MS));
 
   /** HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다. */
   function measureInsets() {
@@ -166,7 +174,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     return ins;
   }
 
-  const renderer = new SvgMapCropRenderer($('.map-stage'), geo, { insets: measureInsets });
+  const renderer = new SvgMapCropRenderer($('.map-stage'), geo, { insets: measureInsets, points: nodes });
   const hud = new TouchHud($('.hud-layer'));
   const roulette = new RouletteView($('.roulette-host'));
   const result = new ResultView(
@@ -276,7 +284,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     banner.hidden = false;
     rerollBtn.hidden = true;
     lockFlash.hidden = true;
-    questionText.textContent = SCAN_TEXT;
+    questionText.textContent = scanText;
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
     setHint('구역과 룰을 뽑는 중…');
     renderer.showOverview();
@@ -288,6 +296,7 @@ export async function mountMapPickGame(root, ctx, spec) {
         random,
         aspect: renderer.safeAspect(),
         max: Math.max(RULES.SECTOR_MIN_PLACES, Math.min(RULES.SECTOR_MAX_PLACES, renderer.markerCapacity())),
+        name: zoneName,
       });
     const rule = spec.drawRule(sectorMembers(planned, nodes), random);
     round = { sector: planned, members: sectorMembers(planned, nodes), rule, cartridge: roundCartridge(planned, rule) };
@@ -330,8 +339,8 @@ export async function mountMapPickGame(root, ctx, spec) {
 
   /** 슬롯에서 스쳐 지나갈 가짜 구역 이름 @param {MapSector} sector */
   function decoyZones(sector) {
-    const pool = nodes.filter((n) => n.id !== sector.stationIds[0]);
-    return Array.from({ length: DECOYS }, () => `${pool[Math.floor(random() * pool.length)].label} 일대`);
+    const pool = nodes.filter((n) => zoneName(n) !== sector.sectorName);
+    return Array.from({ length: DECOYS }, () => zoneName(pool[Math.floor(random() * pool.length)]));
   }
 
   function startLoop() {

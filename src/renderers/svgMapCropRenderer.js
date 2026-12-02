@@ -1,6 +1,7 @@
 // @ts-check
 /**
  * svg_map_crop 렌더러(해석 결정 #4) — 121곳 영역 폴리곤으로 서울 지도를 그리고 추첨 구역으로 확대한다.
+ * - 영역이 없는 노드(gas-sniper의 주유소)는 점으로 그리고, 121곳 영역은 배경으로만 남긴다.
  * - 무대 좌표(가로 무대 기준 px, landscapeStage.js) ↔ 지도 좌표 변환을 함수로 넘겨준다. 엔진은 지도 좌표만 안다(CLAUDE.md 4장).
  *   무대가 90° 돌아가 있을 수 있으므로 getBoundingClientRect를 쓰지 않는다.
  * - 글씨는 테이블 가운데 놓인 폰을 둘러앉아 보는 크기다(해석 결정 #17) — 마커 상자도 그 크기로 잡는다.
@@ -51,7 +52,9 @@ export class SvgMapCropRenderer {
   /**
    * @param {HTMLElement} root 지도 영역(화면 전체)
    * @param {GeoAsset} geo
-   * @param {{ insets?: () => Insets }} [opts] HUD가 가리는 화면 여백(px)
+   * @param {{ insets?: () => Insets, points?: SpotNode[] }} [opts]
+   *   insets: HUD가 가리는 화면 여백(px)
+   *   points: 고를 수 있는 노드 — 지오 자산에 영역이 없는 것(예: 주유소)은 점으로 그린다. 영역이 있으면 영역 대표점이 이미 있다
    */
   constructor(root, geo, opts = {}) {
     this.root = root;
@@ -93,6 +96,7 @@ export class SvgMapCropRenderer {
 
     this.drawGrid();
     this.drawAreas();
+    this.drawPoints(opts.points ?? []);
     this.resizeObserver = new ResizeObserver(() => this.relayout());
     this.resizeObserver.observe(root);
   }
@@ -115,6 +119,21 @@ export class SvgMapCropRenderer {
       const dot = svgEl('path', { d: `M${p.x} ${p.y}h0`, class: 'area-dot' });
       this.dotLayer.append(dot);
       this.dotEls.set(p.id, dot);
+    }
+  }
+
+  /**
+   * 영역이 없는 노드(예: 주유소)를 점으로 그린다. 그런 노드가 있으면 장소 대표점은 숨기고(has-points) 영역은 배경으로만 남긴다.
+   * @param {SpotNode[]} nodes
+   */
+  drawPoints(nodes) {
+    const extra = nodes.filter((n) => !this.areaEls.has(n.id) && Number.isFinite(n.svgX) && Number.isFinite(n.svgY));
+    if (!extra.length) return;
+    this.root.classList.add('has-points');
+    for (const n of extra) {
+      const dot = svgEl('path', { d: `M${n.svgX} ${n.svgY}h0`, class: 'area-dot point-dot' });
+      this.dotLayer.append(dot);
+      this.dotEls.set(n.id, dot);
     }
   }
 

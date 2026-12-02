@@ -86,12 +86,16 @@ export function frameByCount(nodes, center, count, aspect) {
   };
 }
 
+/** 기본 구역 이름 — "광화문·덕수궁 일대" @param {SpotNode} center */
+export const zoneName = (center) => `${center.label} 일대`;
+
 /**
  * 구역 추첨(해석 결정 #11): 장소 수 N(8~20)과 중심 장소를 뽑고, 화면에 N곳이 들어오도록 확대한다.
  * 확대한 화면 안의 장소는 모두 고를 수 있다.
  * @param {SpotNode[]} nodes
- * @param {{ random?: () => number, min?: number, max?: number, count?: number, centerId?: string, aspect?: number }} [opts]
+ * @param {{ random?: () => number, min?: number, max?: number, count?: number, centerId?: string, aspect?: number, name?: (center: SpotNode) => string }} [opts]
  *   aspect: 지도에 쓸 수 있는 화면 영역의 가로/세로 — 렌더러가 알려 준다
+ *   name: 구역 이름 — 중심 장소로 짓는다(기본 "<이름> 일대", gas-sniper는 가까운 주요 장소 이름)
  * @returns {MapSector}
  */
 export function drawSector(nodes, opts = {}) {
@@ -107,7 +111,7 @@ export function drawSector(nodes, opts = {}) {
   const { box, members } = frameByCount(active, center, count, aspect);
   return {
     sectorId: `sector_${center.id}_${members.length}`,
-    sectorName: `${center.label} 일대`,
+    sectorName: opts.name ? opts.name(center) : zoneName(center),
     viewBox: box,
     stationIds: members.map((n) => n.id),
   };

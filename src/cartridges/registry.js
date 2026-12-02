@@ -19,6 +19,7 @@
 export const CARTRIDGES = Object.freeze({
   hotspot: { title: '서울 핫플 실시간 인구 내기', load: () => import('./hotspot/hotspotGame.js') },
   'crowd-mix': { title: '서울 핫플 인구 구성 내기', load: () => import('./crowd-mix/crowdMixGame.js') },
+  'gas-sniper': { title: '서울 주유소 기름값 내기', load: () => import('./gas-sniper/gasSniperGame.js') },
 });
 
 /** @param {string | null} id */

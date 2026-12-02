@@ -19,7 +19,7 @@
  * @property {number} metricValue        결과 발표 전까지 화면에 노출하지 않는다
  * @property {string} metricUnit
  * @property {number} [tieBreakerValue]  2차 판정값(해석 결정 #6)
- * @property {PlaceMeta} [meta]          발표 전까지 노출하지 않는다
+ * @property {PlaceMeta} [meta]          발표 전까지 노출하지 않는다. gas-sniper의 주유소는 StationMeta다(StationNode)
  */
 
 /**
@@ -32,6 +32,21 @@
  * @property {number[] | null} ageRates  연령대 비율(%) 8칸: 0~9세 · 10대 · 20대 · 30대 · 40대 · 50대 · 60대 · 70대 이상. 하나라도 비면 null
  * @property {number | null} femaleRate  여성 비율(%)
  * @property {string} ppltnTime          원천 기준 시각(ISO 8601, +09:00)
+ */
+
+/**
+ * 주유소 부가 정보 — gas_live.json의 meta(gas-sniper, 해석 결정 #24). 가격은 발표 전까지 노출하지 않는다.
+ * @typedef {Object} StationMeta
+ * @property {string} name               오피넷 상호(원문). 마커 이름(label)은 이것을 줄인 것
+ * @property {string} brand              상표 코드 — SKE · GSC · HDO · SOL · RTO(알뜰) · ETC(자가상표) …
+ * @property {number | null} gasoline    휘발유 리터당 판매가격(원)
+ * @property {number | null} diesel      경유 리터당 판매가격(원)
+ * @property {string} near               가장 가까운 서울 주요 장소 이름 — 구역 이름("○○ 일대")에 쓴다
+ */
+
+/**
+ * 주유소 노드 — meta만 StationMeta인 SpotNode.
+ * @typedef {Omit<SpotNode, 'meta'> & { meta: StationMeta }} StationNode
  */
 
 /**
@@ -66,7 +81,7 @@
  * @typedef {Object} RoundRule
  * @property {WinConditionType} winCondition
  * @property {number} [targetValue]      BLACKJACK일 때만
- * @property {string} [metric]           지표 id — 판마다 지표도 뽑는 게임(crowd-mix)만, 예: "age20"
+ * @property {string} [metric]           지표 id — 판마다 지표도 뽑는 게임만. crowd-mix는 무리(예: "age20"), gas-sniper는 유종("gasoline" · "diesel")
  */
 
 /**
@@ -77,6 +92,15 @@
  * @property {number} placeCount
  * @property {number} activeCount
  * @property {Record<string, number>} levelCounts
+ */
+
+/**
+ * public/data/gas_meta.json — 허브 티커용(gas-sniper).
+ * @typedef {Object} GasMeta
+ * @property {string} updatedAt          오피넷 반영 시각(ISO 8601, +09:00)
+ * @property {'live' | 'sample'} source
+ * @property {number} stationCount       서울 주유소 수
+ * @property {string} [collectedAt]      받은 시각
  */
 
 /**

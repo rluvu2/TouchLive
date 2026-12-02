@@ -1,0 +1,78 @@
+{
+ "RESULT": {
+  "OIL": [
+   {
+    "UNI_ID": "A0005103",
+    "POLL_DIV_CD": "RTO",
+    "OS_NM": "북한산주유소",
+    "PRICE": 1804,
+    "DISTANCE": 1100.3,
+    "GIS_X_COOR": 308010.7525,
+    "GIS_Y_COOR": 563916.0897
+   },
+   {
+    "UNI_ID": "A0011915",
+    "POLL_DIV_CD": "GSC",
+    "OS_NM": "효자로주유소",
+    "PRICE": 1828,
+    "DISTANCE": 3477.6,
+    "GIS_X_COOR": 304898.92624,
+    "GIS_Y_COOR": 562234.92653
+   },
+   {
+    "UNI_ID": "A0005030",
+    "POLL_DIV_CD": "RTO",
+    "OS_NM": "(주)교현 알뜰주유소",
+    "PRICE": 1792,
+    "DISTANCE": 4042.1,
+    "GIS_X_COOR": 309314,
+    "GIS_Y_COOR": 566778
+   },
+   {
+    "UNI_ID": "A0032669",
+    "POLL_DIV_CD": "SKE",
+    "OS_NM": "KH에너지㈜직영 양주주유소(일산방향)",
+    "PRICE": 1859,
+    "DISTANCE": 4166.6,
+    "GIS_X_COOR": 304540.44209,
+    "GIS_Y_COOR": 564615.78406
+   },
+   {
+    "UNI_ID": "A0004333",
+    "POLL_DIV_CD": "HDO",
+    "OS_NM": "해동주유소",
+    "PRICE": 1834,
+    "DISTANCE": 4295.6,
+    "GIS_X_COOR": 305494.4526,
+    "GIS_Y_COOR": 566096.3784
+   },
+   {
+    "UNI_ID": "A0004545",
+    "POLL_DIV_CD": "SKE",
+    "OS_NM": "오봉주유소",
+    "PRICE": 1849,
+    "DISTANCE": 4475.4,
+    "GIS_X_COOR": 309489.8701,
+    "GIS_Y_COOR": 567180.0022
+   },
+   {
+    "UNI_ID": "A0000686",
+    "POLL_DIV_CD": "HDO",
+    "OS_NM": "(주)디오티디 은평유니콘주유소",
+    "PRICE": 1824,
+    "DISTANCE": 4633.9,
+    "GIS_X_COOR": 304199,
+    "GIS_Y_COOR": 560741
+   },
+   {
+    "UNI_ID": "A0033131",
+    "POLL_DIV_CD": "SOL",
+    "OS_NM": "㈜한화미 구파발주유소",
+    "PRICE": 1834,
+    "DISTANCE": 4900.1,
+    "GIS_X_COOR": 304579.54621,
+    "GIS_Y_COOR": 559693.85239
+   }
+  ]
+ }
+}

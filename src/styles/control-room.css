@@ -397,8 +397,8 @@ body.hub {
   max-width: 560px;
 }
 
-/* 카드 글자는 오른쪽 위 그림(레이더·막대)보다 위에 그린다 — 설명이 그림 밑으로 지나가도 읽히게 */
-.card-play > :not(.card-radar, .card-bars) {
+/* 카드 글자는 오른쪽 위 그림(레이더·막대·게이지)보다 위에 그린다 — 설명이 그림 밑으로 지나가도 읽히게 */
+.card-play > :not(.card-radar, .card-bars, .card-gauge) {
   position: relative;
 }
 
@@ -496,6 +496,62 @@ body.hub {
 
 .card-bars i:nth-child(3n) {
   animation-duration: 3.4s;
+}
+
+/* 기름값 카드 — 연료 게이지 바늘이 천천히 오간다(레이더 자리) */
+.card-gauge {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.card-gauge::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: conic-gradient(from 240deg, rgba(239, 68, 68, 0.75) 0deg 70deg, rgba(245, 158, 11, 0.7) 70deg 140deg, rgba(16, 185, 129, 0.8) 140deg 240deg, transparent 240deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 62%, #000 63% 74%, transparent 75%);
+  mask: radial-gradient(circle, transparent 0 62%, #000 63% 74%, transparent 75%);
+}
+
+.card-gauge::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--led);
+}
+
+.card-gauge i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 38px;
+  margin: -34px 0 0 -1.5px;
+  border-radius: 2px;
+  background: var(--led);
+  box-shadow: 0 0 8px var(--led);
+  transform-origin: 50% 34px;
+  animation: gauge-swing 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes gauge-swing {
+  from {
+    transform: rotate(-105deg);
+  }
+  to {
+    transform: rotate(100deg);
+  }
 }
 
 @keyframes bar-pulse {
@@ -717,6 +773,15 @@ body.play {
 
 .area-dot.is-member {
   stroke: rgba(225, 240, 255, 0.95);
+}
+
+/* 영역이 없는 점 노드(gas-sniper의 주유소) — 121곳 대표점은 숨기고 영역은 배경으로만 둔다 */
+.map-root.has-points .area-dot:not(.point-dot) {
+  display: none;
+}
+
+.map-root[data-mode='overview'] .point-dot {
+  stroke-width: 3.5px;
 }
 
 .map-root[data-mode='reveal'] .area:not(.is-taken) {
