@@ -20,10 +20,13 @@ export class ResultView {
   /**
    * @param {HTMLElement} host
    * @param {{ onNext: () => void, onRetry: () => void, homeHref: string }} actions
+   * @param {{ toLocal?: (clientX: number, clientY: number) => { x: number, y: number } }} [opts]
+   *   toLocal: 화면 좌표 → 무대 좌표(무대가 돌아가 있을 수 있다 — LandscapeStage.toLocal)
    */
-  constructor(host, actions) {
+  constructor(host, actions, opts = {}) {
     this.host = host;
     this.actions = actions;
+    this.toLocal = opts.toLocal ?? ((/** @type {number} */ x, /** @type {number} */ y) => ({ x, y }));
     this.raf = 0;
     host.addEventListener('click', (e) => {
       const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
@@ -31,6 +34,51 @@ export class ResultView {
       if (btn.dataset.act === 'next') this.actions.onNext();
       if (btn.dataset.act === 'retry') this.actions.onRetry();
     });
+    this.attachHeldFingerScroll();
+  }
+
+  /**
+   * 다른 손가락이 화면에 남아 있어도 순위 목록을 한 손가락으로 넘긴다.
+   * 브라우저 스크롤은 화면에 닿은 손가락 전체의 중심이 움직인 만큼만 움직여서, 락온하느라 올려 둔 손가락이 있으면
+   * 거의 넘어가지 않는다(2026-12-02 헤드리스 확인 — 손가락 7개 중 하나로 밀면 1/5 남짓). 그때만 미는 손가락을 직접 따라가고,
+   * 손가락이 하나뿐이면 브라우저 스크롤(관성 포함)에 맡긴다. 이동은 무대 좌표로 잰다(돌린 무대에서는 화면 가로가 목록 세로).
+   */
+  attachHeldFingerScroll() {
+    /** @type {{ id: number, y: number, top: number, list: HTMLElement } | null} */
+    let drag = null;
+    /** @param {Touch} t */
+    const localY = (t) => this.toLocal(t.clientX, t.clientY).y;
+    /** @param {TouchEvent} e */
+    const mine = (e) => Array.from(e.changedTouches).find((t) => t.identifier === drag?.id);
+    const active = { passive: false };
+    this.host.addEventListener(
+      'touchstart',
+      (e) => {
+        if (drag || e.touches.length < 2) return;
+        const list = e.target instanceof Element ? e.target.closest('.rank-list') : null;
+        if (!(list instanceof HTMLElement)) return;
+        const t = e.changedTouches[0];
+        e.preventDefault(); // 이 손가락은 브라우저 스크롤에 넘기지 않는다(목록 안에는 누를 버튼이 없다)
+        drag = { id: t.identifier, y: localY(t), top: list.scrollTop, list };
+      },
+      active,
+    );
+    this.host.addEventListener(
+      'touchmove',
+      (e) => {
+        const t = drag ? mine(e) : undefined;
+        if (!drag || !t) return;
+        e.preventDefault();
+        drag.list.scrollTop = drag.top - (localY(t) - drag.y);
+      },
+      active,
+    );
+    /** @param {TouchEvent} e */
+    const end = (e) => {
+      if (drag && mine(e)) drag = null;
+    };
+    this.host.addEventListener('touchend', end);
+    this.host.addEventListener('touchcancel', end);
   }
 
   /**

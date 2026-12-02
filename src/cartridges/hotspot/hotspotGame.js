@@ -163,11 +163,15 @@ export async function mount(root, ctx) {
   const renderer = new SvgMapCropRenderer($('.map-stage'), geo, { insets: measureInsets });
   const hud = new TouchHud($('.hud-layer'));
   const roulette = new RouletteView($('.roulette-host'));
-  const result = new ResultView($('.result-host'), {
-    onNext: () => void startRound({}),
-    onRetry: () => round && void startRound({ sector: round.sector, rerolls: 0 }),
-    homeHref: HUB_URL,
-  });
+  const result = new ResultView(
+    $('.result-host'),
+    {
+      onNext: () => void startRound({}),
+      onRetry: () => round && void startRound({ sector: round.sector, rerolls: 0 }),
+      homeHref: HUB_URL,
+    },
+    { toLocal: (x, y) => stage.toLocal(x, y) },
+  );
   const tracker = createSelectionTracker();
 
   /** @type {Phase} */
