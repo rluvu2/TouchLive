@@ -2,7 +2,7 @@
  * TouchLive — 실시간 인구 데이터 자동 갱신 트리거 (Google Apps Script)
  *
  * 15분 구간마다 한 번 GitHub의 deploy 워크플로를 실행한다. mode가 new-slot이라 서울시에 새 15분 구간 데이터가
- * 올라왔을 때만 배포된다. GitHub 예약 실행(schedule)이 이 저장소에서 거의 돌지 않아서 대신 쓴다(CLAUDE.md 9장 · 12장 #5).
+ * 올라왔을 때만 배포된다. GitHub 예약 실행(schedule)이 이 저장소에서 거의 돌지 않아서 대신 쓴다(CLAUDE.md 9장 · 해석 결정 #20).
  *
  * 설치 (script.google.com)
  *  1. 새 프로젝트 → 이 파일 내용을 Code.gs에 통째로 붙여 넣고 저장

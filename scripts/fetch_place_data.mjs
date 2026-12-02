@@ -4,7 +4,7 @@
 // - 실데이터에는 SEOUL_API_KEY가 필요하다. 공개 sample 키는 어떤 장소를 요청해도 광화문·덕수궁만 돌려줘서 쓰지 않는다.
 // - 응답의 장소 코드가 요청과 같은지 확인하고, 검증을 통과해야만 쓴다. 키 없음·API 오류·검증 실패면 기존 JSON을 그대로 둔다.
 // - --sample: 키 없이 개발할 때 쓰는 샘플(임의 값, source "sample")을 만든다. 실데이터를 덮으려면 --force도 준다.
-// - --only-new-slot: 예약 실행용. 한 곳만 먼저 받아 원천 기준 시각이 저장된 데이터(워크플로에서는 배포된 사이트에서 받은 것)보다
+// - --only-new-slot: 자동 갱신(GAS 트리거)·push용. 한 곳만 먼저 받아 원천 기준 시각이 저장된 데이터(워크플로에서는 배포된 사이트에서 받은 것)보다
 //   새 15분 구간(0·15·30·45분)에 들어섰을 때만 121곳을 받는다. 실행이 몰리거나 겹쳐도 같은 구간을 두 번 받거나 배포하지 않는다.
 // 사용: node --env-file-if-exists=.env scripts/fetch_place_data.mjs [--only-new-slot]
 //       node scripts/fetch_place_data.mjs --sample [--force]
@@ -55,7 +55,7 @@ export function kstToIso(s) {
 }
 
 /**
- * 예약 실행에서 121곳을 다시 받아야 하는가 — 원천의 최신 기준 시각이 저장된 데이터보다
+ * 자동 갱신에서 121곳을 다시 받아야 하는가 — 원천의 최신 기준 시각이 저장된 데이터보다
  * 새 15분 구간(0·15·30·45분)에 들어섰을 때만 받는다. 07:10이 저장돼 있으면 07:15 구간 데이터가 나올 때부터 다시 받는다
  * (같은 구간은 두 번 받지 않는다). 저장된 시각이나 원천 시각을 알 수 없으면 받는다(안전한 쪽).
  * @param {unknown} storedIso 저장된 updatedAt @param {unknown} latestIso 원천 기준 시각 @param {number} [slotMin]
@@ -354,7 +354,7 @@ async function main() {
     return;
   }
 
-  // 예약 실행: 새 15분 구간 데이터가 나왔는지 한 곳만 먼저 본다 — 아직이면 121곳을 부르지 않는다.
+  // 자동 갱신(--only-new-slot): 새 15분 구간 데이터가 나왔는지 한 곳만 먼저 본다 — 아직이면 121곳을 부르지 않는다.
   if (args.has('--only-new-slot')) {
     const stored = readJsonSafe(FILES.meta);
     if (stored?.source === 'live') {
