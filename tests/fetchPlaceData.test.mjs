@@ -68,16 +68,17 @@ test('유효 장소가 90% 미만이거나 목록 밖 장소가 있으면 검증
   assert.match(validateOutputs(buildOutputs(stranger, 'live', 121), placeIds).join(), /POI999: 목록에 없는 장소/);
 });
 
-test('예약 실행은 새 15분 구간(0·15·30·45분) 데이터가 나왔을 때만 121곳을 받는다', () => {
+test('자동 갱신은 새 5분 구간 데이터가 나왔을 때만 121곳을 받는다', () => {
   const at = (/** @type {string} */ hm) => `2026-12-01T${hm}:00+09:00`;
   assert.equal(needsRefresh(at('07:00'), at('07:00')), false);
-  assert.equal(needsRefresh(at('07:00'), at('07:10')), false); // 같은 07:00 구간
-  assert.equal(needsRefresh(at('07:00'), at('07:15')), true);
-  assert.equal(needsRefresh(at('07:10'), at('07:15')), true); // 07:10이 저장돼 있어도 07:15 구간이 되면 받는다
-  assert.equal(needsRefresh(at('07:15'), at('07:25')), false);
-  assert.equal(needsRefresh(at('07:45'), at('08:00')), true);
-  assert.equal(needsRefresh(at('07:30'), at('07:20')), false); // 원천이 더 오래됐으면 받지 않는다
-  assert.equal(needsRefresh('2026-11-30T23:50:00+09:00', '2026-12-01T00:00:00+09:00'), true); // 날짜가 바뀌어도
+  assert.equal(needsRefresh(at('07:00'), at('07:04')), false); // 같은 07:00 구간
+  assert.equal(needsRefresh(at('07:00'), at('07:05')), true); // 원천은 5분마다 갱신된다
+  assert.equal(needsRefresh(at('07:05'), at('07:20')), true);
+  assert.equal(needsRefresh(at('07:30'), at('07:25')), false); // 원천이 더 오래됐으면 받지 않는다
+  assert.equal(needsRefresh('2026-11-30T23:55:00+09:00', '2026-12-01T00:00:00+09:00'), true); // 날짜가 바뀌어도
   assert.equal(needsRefresh(null, at('07:00')), true); // 저장된 시각을 모르면 받는다
   assert.equal(needsRefresh(at('07:00'), 'nope'), true); // 원천 시각을 모르면 받는다
+  // 구간 길이는 인자로 바꿀 수 있다 — 15분이면 07:00과 07:10은 같은 구간
+  assert.equal(needsRefresh(at('07:00'), at('07:10'), 15), false);
+  assert.equal(needsRefresh(at('07:10'), at('07:15'), 15), true);
 });

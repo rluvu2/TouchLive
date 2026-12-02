@@ -2,10 +2,10 @@
 # - 데이터는 커밋하지 않는다. 저장소 파일에 public/data/*.json을 더해 Pages에 바로 배포한다
 #   (Settings → Pages → Source: GitHub Actions). main에는 코드 커밋만 남는다.
 # - 직전 데이터의 원본은 배포된 사이트다. 먼저 내려받아 비교 기준으로 쓰고, 새로 받지 못하면 그대로 다시 올린다.
-# - push(main)         코드 배포. 새 15분 구간 데이터가 나왔으면 함께 받고, 수집이 실패해도 직전 데이터로 배포한다.
+# - push(main)         코드 배포. 새 5분 구간 데이터가 나왔으면 함께 받고, 수집이 실패해도 직전 데이터로 배포한다.
 # - workflow_dispatch  mode=full(기본) — 수동 갱신(Actions → deploy → Run workflow). 늘 121곳을 받아 배포한다.
-#                      mode=new-slot — 자동 갱신. GAS 트리거(scripts/gas/deploy_trigger.gs)가 15분 구간마다 부른다.
-#                      새 15분 구간 데이터나 아직 배포되지 않은 코드가 있을 때만 배포한다(--only-new-slot).
+#                      mode=new-slot — 자동 갱신. GAS 트리거(scripts/gas/deploy_trigger.gs)가 5분마다 부른다.
+#                      새 5분 구간 데이터나 아직 배포되지 않은 코드가 있을 때만 배포한다(--only-new-slot).
 # - GitHub 예약 실행(schedule)은 쓰지 않는다. 이 저장소에서 거의 돌지 않았다 — '*/15'에서 17시간 동안 1번,
 #   '2-59/5'에서 40분 동안 0번, '14,29,44,59'에서 4시간 반 동안 0번(2026-12-01, CLAUDE.md 해석 결정 #20).
 # - 수집 스크립트는 검증을 통과한 데이터만 쓴다. 배포할 데이터가 아예 없으면 배포하지 않는다(지금 사이트 유지).
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full: 121곳을 늘 새로 받아 배포(수동 갱신) · new-slot: 새 15분 구간 데이터가 있을 때만(GAS 트리거용)'
+        description: 'full: 121곳을 늘 새로 받아 배포(수동 갱신) · new-slot: 새 5분 구간 데이터가 있을 때만(GAS 트리거용)'
         type: choice
         options: [full, new-slot]
         default: full
