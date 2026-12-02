@@ -11,19 +11,20 @@
 
 - **무엇**: 스마트폰 한 대를 테이블에 두고 여럿이 동시에 손가락을 올려, 조작할 수 없는 대한민국 실시간 공공데이터 수치로 승부를 가리는 파티 내기 웹게임. 꼴찌가 내기에 당첨된다.
 - **Phase 1 종목 — 서울 핫플 실시간 인구 내기(`hotspot`)**: 서울시가 실시간 인구를 공개하는 주요 121장소(관광특구·고궁·인구밀집지역·발달상권·공원) 가운데 한 구역을 확대해 보여 주고, 각자 장소를 찍어 지금 그곳의 실시간 인구로 승부한다.
+- **Phase 1 종목 2 — 서울 핫플 인구 구성 내기(`crowd-mix`, "누가 모였나")**: 같은 121곳·같은 지도·같은 진행에 판마다 지표(연령대·성별 비율)를 하나 더 뽑아, 지금 그곳에 모인 사람 중 그 무리의 비율로 승부한다. 동네 성격을 알면 조금 유리하다(해석 결정 #23).
 - **핵심 가치**: 결과는 앱이 아니라 공공데이터가 정한다. 그래서 판정은 결정론적이고 설명 가능해야 한다.
 - **톤**: "서울 실시간 관제센터 HUD"(승강장 LED 전광판 + 교통 관제 레이더). 흔한 다크 네온이나 단색 원 터치 이펙트(Chwazi류)는 쓰지 않는다.
-- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/`이다(해석 결정 #16).
+- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/` · `…/TouchLive/crowd-mix/`이다(해석 결정 #16).
 
 | Phase | 프론트엔드 | 호스팅 / 백엔드 | 데이터 | 산출물 |
 |---|---|---|---|---|
-| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages(Actions 배포) | Actions가 수집해 배포본에만 넣는 `public/data/*.json`(커밋하지 않음 · 서울시 실시간 도시데이터의 인구) | 허브 + 서울 핫플 실시간 인구 내기 |
+| **1 (현재)** | HTML5 · CSS3 · Vanilla JS(ESM), 빌드 없음 | GitHub Pages(Actions 배포) | Actions가 수집해 배포본에만 넣는 `public/data/*.json`(커밋하지 않음 · 서울시 실시간 도시데이터의 인구 · 연령대 · 성별 비율) | 허브 + 서울 핫플 실시간 인구 내기 + 인구 구성 내기 |
 | 2 | Vanilla JS + 게임별 렌더러 | + GCP Cloud Functions 프록시 | 온디맨드 실시간 API + 캐시 | 지하철 인구 내기(구 Phase 1) · CCTV · 따릉이 · 유가 · 기상 카트리지 |
 | 3 | Next.js(App Router) + TS + Tailwind | + GCP Functions LLM 에이전트 | LLM이 검증된 API 레지스트리에서 선택 | 자연어 → 즉석 내기 게임 |
 
 ## 2. 진행 현황과 작업 방식
 
-현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 실데이터 121곳 수집, 단위 테스트 43개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
+현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 같은 날 두 번째 종목 인구 구성 내기(`crowd-mix`, #23)를 더하면서 진행 흐름을 공용 `mapPickGame.js`로 옮겼다. 실데이터 121곳 수집, 단위 테스트 56개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375, 두 게임) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
 
 - [x] **1.1 뼈대 & 관제센터 허브** — 읽을 곳: 명세 §3, §5.1 / 이 파일 4장(폴더 구조)
   `index.html`, `play.html`, `src/styles/control-room.css`, `src/pages/hub.js`. 라이브 티커, 종목 카드 그리드(PLAY NOW 서울 핫플 · COMING SOON 지하철·CCTV·따릉이·주유소·기상청 · PHASE 3 LABS), 출처 푸터.
@@ -43,6 +44,10 @@
   `src/engine/scoringEngine.js` + 결과 연출(`src/renderers/resultView.js`).
   완료 기준: LED 카운트업 · 순위 카드 · 꼴찌 연출 · 버튼 3종이 동작하고, MAX/MIN/BLACKJACK과 동점 판정을 검증했으며, 배포 URL에서 동작하고 수집한 데이터가 배포에 반영된다.
   상태: 판정(단위 테스트)·발표 화면·버튼 3종 완료. Actions 배포와 수집 데이터 반영을 확인했다(2026-12-01 — 실행 파일 25개가 커밋본과 같고, 데이터가 11:10 → 15:55 기준으로 바뀜). GAS 트리거로 15분마다 자동 반영되는 것도 확인했다(2026-12-01~02, 해석 결정 #20).
+- [ ] **1.6 두 번째 종목 — 인구 구성 내기(`crowd-mix`)** — 읽을 곳: 이 파일 해석 결정 #23, 6장 / 사용자 요청(2026-12-02): "첫 게임처럼 미미한 실력 요소" · "새 게임으로, 비슷한 UI로 깔끔하게"
+  `crowd-mix/index.html`, `src/cartridges/crowd-mix/crowdMixGame.js`, 공용 진행 `src/cartridges/mapPickGame.js`(hotspotGame.js에서 옮김), 수집에 연령대·성별 비율 추가, 룰렛 릴 3칸, 허브 카드.
+  완료 기준: 룰렛이 구역 · 지표 · 룰을 뽑고, 비율(%)로 판정·발표한다(동점은 그 무리 인구 추정). hotspot의 화면·문구·판정이 그대로다.
+  상태: 구현, 단위 테스트, 헤드리스 점검(두 게임 · 세 화면 크기 · 손가락 3·4·8개, BLACKJACK 판 포함) 완료(2026-12-02). 남음: 배포, 실기기 확인.
 
 작업 방식:
 
@@ -58,7 +63,7 @@ Phase 1에는 빌드 단계가 없다(번들러·트랜스파일러·프레임�
 
 ```powershell
 # 로컬 서버 — file://로 열면 ES Module import와 fetch가 막힌다
-node scripts/dev-server.mjs           # 허브 http://localhost:8080/ · 게임 http://localhost:8080/hotspot/ · 폰은 출력되는 '같은 Wi-Fi' 주소로
+node scripts/dev-server.mjs           # 허브 http://localhost:8080/ · 게임 …/hotspot/ · …/crowd-mix/ · 폰은 출력되는 '같은 Wi-Fi' 주소로
 node scripts/dev-server.mjs 8081      # 포트 변경
 
 # 장소 지도 데이터 생성 — 목록·영역 원본이 바뀔 때만 실행하고 결과를 커밋한다
@@ -91,22 +96,23 @@ node --test
 Phase 3에서 코어를 다시 짜지 않는 것이 목표다. 새 코드를 쓰기 전에 아래 중 어디에 속하는지부터 정한다.
 
 ```
-hotspot/index.html  (<html data-game="hotspot">, 게임 주소 …/TouchLive/hotspot/)
- └─ src/pages/play.js → src/cartridges/hotspot/hotspotGame.js   조립 + 상태 머신 (룰렛 → 선택 → 락온 → 발표)
-     ├─ src/adapters/    데이터 로드 (Phase 1 StaticJsonAdapter → Phase 2 LiveApiAdapter)
-     ├─ src/engine/      순수 로직: touchController · rouletteEngine · scoringEngine · rules · types
-     └─ src/renderers/   화면: LandscapeStage(가로 무대) · SvgMapCropRenderer + 조준선·말풍선·게이지 HUD
+hotspot/index.html · crowd-mix/index.html  (<html data-game="<id>">, 게임 주소 …/TouchLive/<id>/)
+ └─ src/pages/play.js → src/cartridges/<id>/<id>Game.js   이 게임의 룰·문구(MapPickSpec)
+     └─ src/cartridges/mapPickGame.js   공용 조립 + 상태 머신 (룰렛 → 선택 → 락온 → 발표)
+         ├─ src/adapters/    데이터 로드 (Phase 1 StaticJsonAdapter → Phase 2 LiveApiAdapter)
+         ├─ src/engine/      순수 로직: touchController · rouletteEngine · scoringEngine · rules · types
+         └─ src/renderers/   화면: LandscapeStage(가로 무대) · SvgMapCropRenderer + 조준선·말풍선·게이지 HUD · 룰렛 · 결과
 ```
 
 Phase 1 기본 폴더 구조다(명세 §8 트리는 지하철 기준이다). 스프린트에서 파일을 더할 수 있다.
 
 ```
-index.html(메인) · hotspot/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
+index.html(메인) · hotspot/index.html · crowd-mix/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
 .github/workflows/deploy.yml             사이트 배포 + 실시간 인구 갱신(데이터는 배포본에만) · 자동 갱신은 GAS 트리거가 부른다
 data-src/                                장소 목록 xlsx · 영역 zip 원본 (지도 데이터 재생성용)
 docs/TOUCH_LIVE_SPEC.md
 public/assets/seoul_places.geo.json      121곳 영역 폴리곤 + 대표점 (지도 좌표, 정적) · favicon.svg
-public/data/places_live.json · meta.json 실시간 인구 (배포 워크플로가 만든다 · 커밋 제외)
+public/data/places_live.json · meta.json 실시간 인구 · 연령대 · 성별 비율 — 두 게임이 같이 쓴다 (배포 워크플로가 만든다 · 커밋 제외)
 scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · pull_site_data.mjs · gas/deploy_trigger.gs(GAS 트리거)
 src/config.js                            경로 설정 한 곳 (해석 결정 #1)
 src/styles/control-room.css
@@ -114,7 +120,7 @@ src/pages/  hub.js · play.js · screenWakeLock.js   페이지 진입점 · 화�
 src/adapters/  dataAdapter.js · staticJsonAdapter.js
 src/engine/  types.js · rules.js · touchController.js · rouletteEngine.js · scoringEngine.js
 src/renderers/  landscapeStage.js · svgMapCropRenderer.js · hud.js · rouletteView.js · resultView.js · format.js
-src/cartridges/  registry.js · hotspot/hotspotGame.js
+src/cartridges/  registry.js · mapPickGame.js(공용 진행) · hotspot/hotspotGame.js · crowd-mix/crowdMixGame.js
 tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 · 실데이터 표본(places_live · meta)
 ```
 
@@ -125,7 +131,9 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
   - 좌표는 세 단계다: 화면(client) → 무대(`LandscapeStage.toLocal`, 무대가 돌아가 있을 수 있다) → 지도(`renderer.localToMap`, 반대는 `mapToLocal` · 길이는 `pxToMap`). 엔진은 지도 좌표로만 계산하고, 스냅 대상(장소별 표시 위치)도 렌더러가 지도 좌표로 넘겨준다(해석 결정 #12).
 - **`renderers/`** — `rendererType`별 플러그인. 엔진이 낸 상태를 그리기만 하고 게임 규칙은 판단하지 않는다. 조준선·레이더 파동·말풍선·락온 게이지는 공용 HUD 모듈(`hud.js`)에 둔다.
 - **`adapters/`** — 게임 코드는 `dataAdapter.js` 인터페이스에만 의존한다. 어떤 어댑터를 쓸지는 한 곳에서만 정한다. Phase 2 전환은 어댑터 교체만으로 끝나야 한다(게임 코드 수정 0줄).
-- **`cartridges/<id>/`** — 게임 전용 상수(섹터 정의 등)와 진입점·상태 머신. 새 종목은 카트리지 + (필요하면) 렌더러 추가로 끝나야 한다.
+- **`cartridges/<id>/`** — 게임 전용 상수(섹터 정의 등)와 진입점. 새 종목은 카트리지 + (필요하면) 렌더러 추가로 끝나야 한다.
+  - 지도를 확대해 장소를 찍는 게임은 진행(상태 머신·입력·HUD·룰렛·발표)을 공용 `cartridges/mapPickGame.js`에 맡기고, 카트리지는 `MapPickSpec`만 넘긴다 — 고를 수 있는 장소(`places`) · 룰 뽑기(`drawRule`) · 판정 값(`score`) · 질문 · 룰렛 릴 · 결과 문구(해석 결정 #23).
+  - `ResultView`·`RouletteView`에는 게임 문구를 넣지 않는다. 제목·값 설명·카드 아랫줄·동점 설명(`ResultCopy`)과 릴(`ReelSpec[]`)은 카트리지가 준다. 값 표시는 단위로 정한다(`format.js` — `%`는 소수 한 자리, 차이는 `%p`).
 - **페이지** — 게임 페이지(`hotspot/index.html`)는 `<html data-game="hotspot">`로 카트리지를 정하고, `play.js`가 레지스트리(허용 목록)에서 찾아 동적 import한다. 쿼리 문자열로 임의 경로를 import하지 않는다. 예전 주소 `play.html?game=<id>`는 게임 주소로 보낸다. 새 종목은 `<id>/index.html`을 같은 모양으로 더한다.
 
 ## 5. 데이터 계약 (원문: 명세 §4)
@@ -134,10 +142,10 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - `src/`의 모든 JS 파일 첫 줄에 `// @ts-check`를 둔다. 그래야 VS Code가 JSDoc 타입을 실제로 검사한다.
 - 필드명은 명세 스키마 그대로(camelCase). ID 규칙: 장소는 서울시 장소 코드 `AREA_CD` 그대로(예 `POI009`), 섹터 `sector_<이름>`(hotspot은 추첨 구역이라 `sector_<중심 AREA_CD>_<장소 수>`, 예 `sector_POI009_14`), 카트리지 `hotspot` · `subway` · `cctv-count` 같은 kebab-case.
 - `svgX/svgY`, `MapSector.viewBox`, 영역 폴리곤은 모두 같은 지도 좌표계다(해석 결정 #10). 명세 필드명 `svgX/svgY`는 SVG 파일 좌표가 아니어도 그대로 쓴다.
-- hotspot의 `SpotNode.meta`는 `PlaceMeta`(혼잡도 등급 · 인구 구간 · 2030 비율 · 장소별 기준 시각)이고, 지오 자산·`meta.json`·라운드 규칙 타입(`GeoAsset` · `DataMeta` · `RoundRule`)도 `types.js`에 있다.
-- `metricValue`와 그것을 짐작하게 하는 값(혼잡도 등급·메시지, 인구 구간, 연령 비율)은 결과 발표 전까지 화면 어디에도(툴팁·title·DOM 속성 포함) 노출하지 않는다.
+- `places_live.json`의 `SpotNode.meta`는 `PlaceMeta`(혼잡도 등급 · 인구 구간 · 2030 비율 · 연령대 8칸 `ageRates` · 여성 비율 `femaleRate` · 장소별 기준 시각)이고, 지오 자산·`meta.json`·라운드 규칙 타입(`GeoAsset` · `DataMeta` · `RoundRule`)도 `types.js`에 있다. 두 게임이 이 파일을 같이 쓴다 — crowd-mix는 판마다 뽑은 지표로 노드의 `metricValue`(비율 %)·`tieBreakerValue`를 바꿔 채운다(해석 결정 #23).
+- `metricValue`와 그것을 짐작하게 하는 값(혼잡도 등급·메시지, 인구 구간, 연령·성별 비율)은 결과 발표 전까지 화면 어디에도(툴팁·title·DOM 속성 포함) 노출하지 않는다.
 - `updatedAt`은 스크립트 실행 시각이 아니라 원천 데이터의 기준 시각(ISO 8601)이다. 화면에는 항상 KST로 표시한다(`timeZone: 'Asia/Seoul'`). Actions 러너는 UTC다.
-- 라운드 필드(`question`, `winCondition`, `targetValue`, `activeSector`)는 JSON에 없고 룰렛이 런타임에 채운다(해석 결정 #2).
+- 라운드 필드(`question`, `winCondition`, `targetValue`, `activeSector`)는 JSON에 없고 룰렛이 런타임에 채운다(해석 결정 #2). crowd-mix의 지표(`RoundRule.metric`, 예 `age20`)도 라운드 필드다.
 
 ## 6. 게임 규칙 핵심 수치 (원문: 명세 §5 — 바꾸려면 명세부터)
 
@@ -152,6 +160,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 | 구역(섹터) | 판마다 **장소 수 N을 8~20에서 랜덤**으로 뽑고(화면에 보통 크기 마커를 겹치지 않게 놓을 수 있는 수 이하), 랜덤 중심 장소를 가운데 두고 화면에 N곳 안팎이 들어오게 확대한다. **확대한 화면에 보이는 장소는 모두 고를 수 있다**(사용자 지정. 명세는 고정 섹터·"20개 미만", 해석 결정 #3 · #11) |
 | 연출 | 서울 전체 지도 `0.8초` → 구역 줌인 · 룰렛 슬롯 `1.5초` · `[🔄 구역/룰 다시 뽑기]` 판당 1회 |
 | 승리 조건 | MAX(`highest`) · MIN(`lowest`) · BLACKJACK(`target_closest`, 타깃은 구역 활성 장소 평균 부근에서 랜덤). 화면 문구는 세 명제만 쓴다 — "실시간 인구가 가장 많은 곳" · "…가장 적은 곳" · "…18,400명에 가장 가까운 곳"(해석 결정 #19, 명세 §5.3 문구 대신). MAX·MIN·BLACKJACK은 코드·문서의 이름이고 화면에는 나오지 않는다 |
+| 인구 구성 내기(`crowd-mix`) | 판마다 지표 7개(10대 이하 · 20대 · 30대 · 40대 · 50대 · 60대 이상 · 여성) 중 하나를 같은 확률로 뽑는다 — 룰렛은 구역 · 지표 · 룰 세 칸. 값 = 지금 그곳 사람 중 그 무리의 비율(%), 동점은 그 무리 인구(추정). 문구는 "20대 비율이 가장 높은 곳" · "…가장 낮은 곳" · "…18.5%에 가장 가까운 곳". BLACKJACK 타깃은 구역 값의 최소~최대 사이에서 랜덤, 0.5%p 단위(`RATE_TARGET_STEP`) — 해석 결정 #23 |
 | 순위 | 1위 면제 ~ 꼴찌 당첨. 판정 순서는 해석 결정 #5 |
 | 결과 화면 | `[🎲 다음 판 (새 구역 & 새 룰)]` · `[🔁 같은 구역 재도전]` · `[🏠 메인 허브]` |
 | 데이터 갱신 | 5분 구간마다(원천 갱신 주기와 같다) — GAS 트리거가 Actions를 부른다(9장, 해석 결정 #20 · #21) · Phase 1.5~2 클라이언트 캐시 `localStorage` 5분 TTL |
@@ -194,7 +203,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - 터치 이펙트: 회전하는 십자 조준선 + 레이더 스캔 파동. 2.5초 동안 조준선이 좁혀지며 `LOCKED`.
 - **글씨 크기**(해석 결정 #17): 테이블 가운데 놓인 폰을 둘러앉아 보는 거리다. 장소 이름 15px 굵게 + 어두운 바탕(자리가 모자랄 때만 14px), 질문 18~19px, 안내 16px, 말풍선 17px, 결과 장소명 18px · 값 26px. 마커 상자 크기(`svgMapCropRenderer.js`의 `MARKER_BOX*`)는 CSS 마커 크기와 함께 바꾼다.
 - 화면 배치(가로 무대): 위 [홈 · 질문 · 다시 뽑기 · 전체 화면], 아래 [텔레메트리 · 안내], 가운데 지도. 룰 이름 배지는 두지 않는다 — 질문이 곧 룰이다(해석 결정 #19).
-- 숫자·시각: 모노스페이스 + `font-variant-numeric: tabular-nums`(카운트업 중 자릿수가 흔들리지 않게).
+- 숫자·시각: 모노스페이스 + `font-variant-numeric: tabular-nums`(카운트업 중 자릿수가 흔들리지 않게). 비율은 소수 한 자리(22.4%), 비율끼리의 차이는 %p(1.5%p).
+- 룰렛 릴: hotspot 2칸(구역 · 룰), crowd-mix 3칸(구역 · 지표 · 룰 — 칸이 좁아 글씨 18px, 구역 이름도 두 줄까지).
 - 상단 텔레메트리 배지 상시 노출: `● LIVE | 15:55 갱신 | SECTOR: 광화문·덕수궁 일대 (14곳)`. 샘플 데이터면 LIVE 대신 `SAMPLE`을 LIVE 그린이 아닌 색으로 보인다(해석 결정 #14).
 - 출처 푸터(문구 그대로): "본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다." 지도도 서울열린데이터광장 데이터(주요 121장소 영역)로 그린다. 데이터셋 이용 조건(공공누리 유형 등)은 1.2에서 확인해 푸터에 반영한다.
 
@@ -212,7 +222,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 **실시간 API** (2026-11-30 확인)
 
 - 호출: `http://openapi.seoul.go.kr:8088/{KEY}/json/citydata_ppltn/1/5/{AREA_NM}` — 한 번에 한 장소, 응답 약 2 KB, 인구 블록(`LIVE_PPLTN_STTS`)만 온다. 같은 블록이 `citydata`(실시간 도시데이터 전체, 약 150 KB — 도로·주차·날씨·따릉이 등 포함)에도 있으니 다른 지표가 필요해지면 서비스명만 바꾼다.
-- 쓰는 필드: `AREA_CD` · `AREA_NM` · `AREA_CONGEST_LVL`(여유·보통·약간 붐빔·붐빔) · `AREA_PPLTN_MIN` · `AREA_PPLTN_MAX` · `PPLTN_RATE_20` · `PPLTN_RATE_30` · `PPLTN_TIME`(KST `YYYY-MM-DD HH:mm`). 숫자도 문자열로 온다.
+- 쓰는 필드: `AREA_CD` · `AREA_NM` · `AREA_CONGEST_LVL`(여유·보통·약간 붐빔·붐빔) · `AREA_PPLTN_MIN` · `AREA_PPLTN_MAX` · `PPLTN_RATE_0`~`PPLTN_RATE_70`(연령대 8칸: 0~9세 … 70대 이상) · `FEMALE_PPLTN_RATE` · `PPLTN_TIME`(KST `YYYY-MM-DD HH:mm`). 숫자도 문자열로 온다. 2026-12-02 121곳 모두 비율이 왔고, 연령대 합은 99.7~100.2, 남녀 합은 100.0이었다.
 - **샘플 키 함정**: 공개 키 `sample`은 어떤 장소를 요청해도 광화문·덕수궁(POI009) 한 곳만 돌려준다(`citydata` · `citydata_ppltn` 모두, 없는 장소명도 마찬가지). 그래서 121곳 실데이터에는 `SEOUL_API_KEY`가 필요하고, 수집 스크립트는 응답의 `AREA_CD`가 요청한 장소와 같은지 반드시 확인한다.
 - 응답에 CORS 헤더가 없고 제공 주소가 HTTP(`:8088`)다. HTTPS인 GitHub Pages에서는 어차피 부를 수 없다.
 
@@ -230,7 +240,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 **수집** (`scripts/fetch_place_data.mjs`)
 
 - 장소 목록은 `public/assets/seoul_places.geo.json`에서 읽는다. 121곳을 동시 요청 수를 제한해(예: 4개) 받고, 요청마다 타임아웃과 1회 재시도를 둔다.
-- 정규화: `metricValue` = (`AREA_PPLTN_MIN` + `AREA_PPLTN_MAX`) / 2, `tieBreakerValue`는 해석 결정 #6, `metricUnit` = `"명"`, `svgX/svgY`는 지오 파일의 대표점, `meta`에는 혼잡도 등급·인구 구간·2030 비율·장소별 기준 시각·분류를 넣는다.
+- 정규화: `metricValue` = (`AREA_PPLTN_MIN` + `AREA_PPLTN_MAX`) / 2, `tieBreakerValue`는 해석 결정 #6, `metricUnit` = `"명"`, `svgX/svgY`는 지오 파일의 대표점, `meta`에는 혼잡도 등급·인구 구간·2030 비율·연령대 8칸(`ageRates`)·여성 비율(`femaleRate`)·장소별 기준 시각을 넣는다. 비율이 비거나 0~100 밖이면 그 비율만 `null`이다(그 장소는 crowd-mix에서만 빠진다).
+- 검증은 비율 필드(`ageRates` · `femaleRate`)가 아예 없는 예전 형식을 거부한다. 그래서 형식을 바꾼 뒤 첫 배포는 배포된 데이터를 받지 못하고(`pull_site_data.mjs`가 경고만 한다) 121곳을 새로 받는다 — 새 코드가 예전 형식 데이터와 함께 배포되지 않는다.
 - 전체 `updatedAt`은 장소별 `PPLTN_TIME` 중 가장 최근 값을 `+09:00` ISO 8601로 바꾼 것이다.
 - 쓰기 전에 검증한다: 응답 코드 = 요청 코드, 숫자 파싱, 유효 장소 수가 기준(스크립트 상수) 이상. 키 없음·API 오류·검증 실패면 **기존 JSON을 덮어쓰지 않고** 끝낸다(직전 정상 데이터 유지). 로컬에서 키가 없으면 경고만 하고 샘플을 그대로 둔다.
 - 출력: `public/data/places_live.json`(라운드와 무관한 `GameCartridge` 부분, 해석 결정 #2), `public/data/meta.json`(허브 티커용 — 갱신 시각, 등급별 장소 수, `source: "live" | "sample"`). 커밋하지 않는다(`.gitignore`) — 배포 워크플로가 Pages 배포본에만 넣는다(해석 결정 #18).
@@ -288,7 +299,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 17. **글씨 크기** (2026-12-01 사용자 결정: "모두가 가운데 놓인 폰을 보니 글씨가 잘 안 보인다") — 8장 '글씨 크기'를 따른다. 글씨를 줄여 장소를 더 넣기보다, 장소 수 상한을 보통 크기 마커가 들어가는 수로 낮춘다(작은 마커는 예외적인 경우만).
 18. **실시간 데이터는 커밋하지 않는다** (2026-12-01 사용자 결정: "커밋에 쌓이는 게 불만") — `public/data/*.json`은 저장소에 두지 않고(`.gitignore`) 배포 워크플로가 Pages 배포본에만 넣는다(Pages 소스: GitHub Actions, 9장 배포 워크플로).
     - 직전 데이터의 원본은 배포된 사이트다. 다음 실행이 내려받아 비교 기준으로 쓰고, 새로 받지 못하면 그대로 다시 올린다. 데이터 이력은 남지 않는다.
-    - 로컬은 `pull_site_data.mjs`(배포본 받기, 키 불필요) · 수집 · `--sample` 중 하나로 데이터를 만든다. 테스트는 실데이터 표본(`tests/fixtures/places_live.json` · `meta.json`, 2026-12-01 11:10 기준)을 쓰고, 지오 자산이나 정규화가 바뀌면 표본을 다시 받는다.
+    - 로컬은 `pull_site_data.mjs`(배포본 받기, 키 불필요) · 수집 · `--sample` 중 하나로 데이터를 만든다. 테스트는 실데이터 표본(`tests/fixtures/places_live.json` · `meta.json`, 2026-12-02 11:35 기준 — 연령대·성별 비율 포함)을 쓰고, 지오 자산이나 정규화가 바뀌면 표본을 다시 받는다.
     - 이미 커밋된 데이터(57db87f · b5f87be · ffd02d5 · 722e43f)는 히스토리에 그대로 둔다(지우려면 강제 푸시가 필요하다).
 19. **룰 문구는 세 명제만** (2026-12-02 사용자 결정: "꿀통이라던가 그런 워딩이 게임을 이해하기 복잡하게 만드는 거 같아 — 가장 많은, 가장 적은, ~~명에 가까운 명확한 명제만") — 명세 §5.3의 질문 문구 대신 쓴다.
     - 룰 이름은 "가장 많은 곳" · "가장 적은 곳" · "18,400명에 가장 가까운 곳"뿐이고, 질문은 그 앞에 "실시간 인구가 "를 붙인 것이다(`hotspotGame.js`의 `ruleLabel` · `questionFor`, `tests/hotspotWording.test.mjs`). 허브 설명도 같은 말을 쓴다.
@@ -305,15 +316,24 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
     - 자동 갱신의 확인용 요청이 장애(시간 초과·연결 실패·5xx — `isOutage`)면 한 곳 더 보고, 그래도 장애면 경고만 남기고 성공으로 끝낸다(실패 메일 없음, 다음 실행에서 다시 본다).
     - 121곳을 받는 중 8번(`OUTAGE_STREAK`) 연달아 장애면 나머지를 멈추고 실패로 끝낸다. 데이터 없음·4xx·검증 실패는 장애로 보지 않는다.
     - 장애가 길어지면 사이트의 갱신 시각이 3시간 뒤 앰버로 바뀌는 것으로 드러난다(실패 메일은 오지 않는다).
+23. **두 번째 종목 — 인구 구성 내기(`crowd-mix`)** (2026-12-02 사용자 결정: 지하철 도착 내기는 "운의 요소만 많다" → "첫 게임처럼 미미한 실력의 요소" → 후보 중 연령대·성별 비율을 "새 게임으로, 비슷한 UI를 유지하고 깔끔하게")
+    - 같은 121곳 · 같은 지도 · 같은 진행에 판마다 지표를 하나 더 뽑는다(룰렛 3칸: 구역 · 지표 · 룰). 값이 비율이라 규모가 큰 곳이 늘 이기지 않고, 동네 성격(대학가 20대, 오피스 30대, 광화문·여의도 40대, 전통시장·산 60대 이상, 학원가·박물관 10대 이하, 쇼핑가 여성)을 알면 조금 유리하다.
+    - 지표 7개(`crowdMixGame.js`의 `METRICS`): 10대 이하(0~9세 + 10대) · 20대 · 30대 · 40대 · 50대 · 60대 이상(60대 + 70대 이상) · 여성. 2026-12-02 11:25 실데이터 121곳 분포로 골랐다 — 20대 4.9~43%(표준편차 6.3), 60대 이상 9.4~42%(7.3), 여성 31.8~66.3%(5.6), 50대 10.1~26.8%(3.0). 거주·비거주 비율은 무엇을 기준으로 나눈 값인지 확인되지 않아 뺐다.
+    - 데이터는 hotspot의 `places_live.json`을 같이 쓴다 — 지금 받는 `citydata_ppltn` 응답에 이미 있는 비율을 `meta`에 더 저장했을 뿐, 새 API 호출은 없다. 라운드 GameCartridge의 `id`·`title`만 crowd-mix로 바꾼다.
+    - 판정: 1차 비율(%), 2차 그 무리 인구(추정 = 인구 구간 중앙값 × 비율 — #6과 같은 방식). 판정 순서·동률 처리는 #5 · 미결 #1과 같다.
+    - BLACKJACK 타깃: 비율은 장소끼리 폭이 좁아 평균 ±30%로 뽑으면 대부분 값 범위 밖에 떨어진다(여성 비율 평균 50%면 35~65%). 그래서 구역 값의 최소~최대 사이에서 뽑고 0.5%p 단위로 반올림한다(`drawTargetWithin`).
+    - 문구는 #19의 비율판: "20대 비율이 가장 높은 곳" · "…가장 낮은 곳" · "…18.5%에 가장 가까운 곳". 룰렛 릴의 숫자 자리는 "○○"다.
+    - 진행 흐름(상태 머신·입력·HUD·룰렛·발표)은 hotspotGame.js에서 공용 `src/cartridges/mapPickGame.js`로 옮겼다. 카트리지는 `MapPickSpec`만 갖는다(4장). hotspot의 화면·문구·판정은 그대로다(헤드리스 비교 확인).
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 
-1~4는 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다.
+1~5는 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다.
 
 1. **[1.5] 완전 동률** — 2차 기준까지 같을 때의 처리, 그리고 `TARGET_AGE_RATE`가 20대인지 20·30대인지(명세에 '20대 비율'과 '2030 비율'이 섞여 있다). 구현한 기본안: 20·30대 합, 완전 동률은 공동 순위(1, 2, 2, 4…)이고 공동 꼴찌는 모두 당첨, 전원 동률이면 당첨자 없음(`scoringEngine.js`).
 2. **[1.1] 허브 티커 스포일러** — "현재 가장 붐비는 곳"이나 장소별 혼잡도 노출이 MAX/MIN 라운드의 정답 힌트가 될 수 있다. 구현한 기본안: 장소별 값 없이 갱신 시각과 등급별 장소 수만 보인다(`hub.js`).
 3. **[1.5] 같은 구역 재도전** — 룰·타깃도 다시 뽑는지(직전 판에 공개된 수치로 답이 보일 수 있다). 구현한 기본안: 같은 멤버로 룰·타깃만 새로 뽑고, 그 판에는 다시 뽑기가 없다(`hotspotGame.js`).
 4. **[1.3] 겹치는 장소** — 다른 장소를 품은 영역(관광특구 등 16쌍)을 품긴 장소와 한 구역에 같이 넣을지. 가까운 순으로 뽑으면 대개 함께 들어오고, 그러면 MAX 라운드에서 큰 영역이 유리하다. 구현한 기본안: 같이 넣는다(결과는 데이터가 정한다).
+5. **[1.6] crowd-mix 지표 구성과 작은 장소** — 50대·10대 이하는 장소끼리 차이가 좁거나(50대 표준편차 3.0%p) 대부분 낮아서(10대 이하 중앙값 4.3%) 다른 지표보다 운에 가깝다. 인구가 아주 적은 곳(예: 0~100명)은 몇십 명의 비율이라 값이 튈 수 있다. 구현한 기본안: 7개를 같은 확률로 뽑고, 인구가 적은 곳도 넣는다. 빼거나 덜 뽑히게 할지는 해 보고 정한다(`crowdMixGame.js`의 `METRICS` · `crowdPlaces`).
 
 ## 13. Phase 2 · 3 메모 (지금 만들지 않지만 막지도 않는다)
 
@@ -322,7 +342,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
   - 파일: `public/assets/seoul_metro.svg`, `scripts/fetch_subway_data.mjs`, `.github/workflows/update-subway.yml`, `public/data/subway_live.json`, `src/cartridges/subway/{sectors,subwayGame}.js`.
   - 데이터: 역 단위 혼잡도 또는 승하차 인원(공공데이터포털 `DATA_GO_KR_API_KEY` 또는 `SEOUL_API_KEY`). 역 ID는 `st_<로마자>`(SVG 요소 id와 같음, 예 `st_gangnam`).
   - 넘겨받은 미결: (1) 실데이터가 섹터마다 활성 역 8개를 채울 만큼 역을 커버하는지, (2) 노선도 SVG 선택·라이선스(출처 표기·수정 허용)와 역 요소에 `st_*` id를 붙이는 방법.
-  - 호출 한도: 서울시 실시간 지하철 오픈API는 일반 인증키로 하루 1,000건까지다(열린데이터광장 이용안내 · FAQ, 2026-12-02 확인). 활용 갤러리(활용사례)에 실제로 접속되는 서비스 주소를 등록해 승인받으면 풀린다(GitHub 저장소 링크는 심사 대상이 아님). 역 수 × 갱신 횟수를 이 안에 맞추거나 등록해야 한다.
+  - 인증키·호출 한도: 서울시 실시간 지하철 오픈API(`swopenapi.seoul.go.kr`)는 일반 인증키(`SEOUL_API_KEY`)로는 부를 수 없다 — `ERROR-338 해당 인증키로는 실시간 서비스를 사용할 수 없습니다`(2026-12-02 실측). 실시간 지하철 인증키를 따로 받아야 하고, 하루 1,000건까지다(열린데이터광장 이용안내 · FAQ, 2026-12-02 확인). 활용 갤러리(활용사례)에 실제로 접속되는 서비스 주소를 등록해 승인받으면 풀린다(GitHub 저장소 링크는 심사 대상이 아님). 역 수 × 갱신 횟수를 이 안에 맞추거나 등록해야 한다.
 - Phase 2 공통: `LiveApiAdapter`(localStorage 5분 TTL 또는 GCP Functions 프록시) + 렌더러 추가로 `cctv-count` · `bike-stock` · `gas-sniper` · `weather-live`(명세 §6). CCTV 스냅샷은 저장하지 않고 덮어쓴다(이용 조건). `SpotNode.svgX/svgY`는 지도형 렌더러 전용이라 Phase 2에서 렌더러별 좌표로 일반화해야 한다.
-- `hotspot` 확장 여지: 수집을 `citydata` 전체로 바꾸면 같은 121곳으로 도로 속도·기온·미세먼지 같은 다른 지표 룰도 만들 수 있다.
+- 121곳 확장 여지: 수집을 `citydata` 전체(장소당 60~90 KB)로 바꾸면 같은 121곳·같은 진행(`mapPickGame.js`)으로 다른 지표 게임을 만들 수 있다. 2026-12-02 실측: 도로 평균 속도(121곳 모두, 기준 시각이 약 5분 전), 실시간 상권 카드 결제(업종별 · 법인 비율 — 공원·고궁에는 없고 업종 목록이 장소마다 다름), 최근 5·10·30분 지하철·버스 승하차(역이 없는 곳은 빈 값). 장소별 기온·미세먼지는 장소끼리 차이가 작아 거의 운이고, 주차장 실시간 값은 거의 없다.
 - Phase 3: LLM은 룰 명확화와 검증된 API 레지스트리 안에서의 선택만 한다. **수치는 LLM이 만들지 않는다** — 실제 API 호출과 결정론적 파싱 코드가 `metricValue`를 만든다(명세 §7). LLM 제공자는 아직 정하지 않았다.
