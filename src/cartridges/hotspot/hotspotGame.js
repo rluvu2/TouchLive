@@ -6,7 +6,7 @@
  * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
  */
 import { HUB_URL } from '../../config.js';
-import { RULES, WIN_LABELS } from '../../engine/rules.js';
+import { RULES } from '../../engine/rules.js';
 import { activeNodes, buildRound, drawRule, drawSector, frameNodes, sectorMembers } from '../../engine/rouletteEngine.js';
 import { rankPicks } from '../../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker } from '../../engine/touchController.js';
@@ -37,12 +37,28 @@ const PIN_HIT_PX = 30;
 const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로
 const DECOYS = 10;
 
-/** 룰 문구 — 명세 §5.3의 '역'을 '곳'으로. @param {RoundRule} rule */
-export function questionFor(rule) {
-  if (rule.winCondition === 'highest') return '지금 실시간 인구가 가장 많은 곳을 찍어라!';
-  if (rule.winCondition === 'lowest') return '지금 가장 한산한 꿀통 장소를 찾아라!';
-  return `지금 인구가 딱 ${formatCount(rule.targetValue ?? 0)}명에 가장 가까운 곳은?`;
+/**
+ * 룰 이름 — 세 명제만 쓴다(해석 결정 #19). 룰렛 릴에 이 이름이 멈춘다.
+ * @param {Pick<RoundRule, 'winCondition'> & { targetValue?: number | string }} rule targetValue에 문자열을 주면 숫자 대신 그대로 쓴다
+ */
+export function ruleLabel(rule) {
+  if (rule.winCondition === 'highest') return '가장 많은 곳';
+  if (rule.winCondition === 'lowest') return '가장 적은 곳';
+  const target = typeof rule.targetValue === 'string' ? rule.targetValue : formatCount(rule.targetValue ?? 0);
+  return `${target}명에 가장 가까운 곳`;
 }
+
+/** 질문 — "실시간 인구가 가장 많은 곳"처럼 명제 하나(해석 결정 #19). @param {RoundRule} rule */
+export function questionFor(rule) {
+  return `실시간 인구가 ${ruleLabel(rule)}`;
+}
+
+/** 룰렛 릴에 스쳐 지나가는 룰 이름. 숫자 자리는 ○○ — 구역 값에서 만든 수는 발표 전 힌트가 되므로 쓰지 않는다(CLAUDE.md 5장). */
+const RULE_REEL = Object.freeze([
+  ruleLabel({ winCondition: 'highest' }),
+  ruleLabel({ winCondition: 'lowest' }),
+  ruleLabel({ winCondition: 'target_closest', targetValue: '○○' }),
+]);
 
 const TEMPLATE = `
 <div class="game" data-phase="loading">
@@ -51,7 +67,6 @@ const TEMPLATE = `
   <header class="hud-top" data-ui>
     <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
     <section class="question-banner">
-      <span class="rule-badge">SCAN</span>
       <p class="question-text">서울 주요 121곳 실시간 관측 중…</p>
       <button class="reroll-btn" type="button" hidden>🔄 구역/룰 다시 뽑기</button>
     </section>
@@ -113,7 +128,6 @@ export async function mount(root, ctx) {
   const hudTop = $('.hud-top');
   const hudBottom = $('.hud-bottom');
   const banner = $('.question-banner');
-  const ruleBadge = $('.question-banner .rule-badge');
   const questionText = $('.question-text');
   /** @type {HTMLButtonElement} */
   const rerollBtn = $('.reroll-btn');
@@ -249,7 +263,6 @@ export async function mount(root, ctx) {
     banner.hidden = false;
     rerollBtn.hidden = true;
     lockFlash.hidden = true;
-    ruleBadge.textContent = 'SCAN';
     questionText.textContent = '서울 주요 121곳 실시간 관측 중…';
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
     setHint('구역과 룰을 뽑는 중…');
@@ -272,7 +285,8 @@ export async function mount(root, ctx) {
     setPhase('roulette');
     await roulette.spin({
       zone: planned.sectorName,
-      rule: WIN_LABELS[rule.winCondition],
+      rule: ruleLabel(rule),
+      rules: RULE_REEL,
       decoys: decoyZones(planned),
       durationMs: RULES.ROULETTE_MS,
     });
@@ -281,7 +295,6 @@ export async function mount(root, ctx) {
     if (my !== gen) return;
     roulette.hide();
 
-    ruleBadge.textContent = WIN_LABELS[rule.winCondition];
     questionText.textContent = round.cartridge.question;
     rerollBtn.hidden = rerollsLeft <= 0;
     setPhase('zoom');

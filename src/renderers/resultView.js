@@ -3,7 +3,6 @@
  * 결과 발표(명세 §5.6) — LED 카운트업 · 순위 카드(1위 면제 ~ 꼴찌 당첨) · 버튼 3종.
  * 순위는 scoringEngine이 정했다. 여기서는 보여 주고 왜 그렇게 됐는지 설명만 한다.
  */
-import { WIN_LABELS } from '../engine/rules.js';
 import { formatCount, formatStamp } from './format.js';
 
 /** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
@@ -92,7 +91,7 @@ export class ResultView {
     this.host.innerHTML = `
       <section class="result-panel" aria-label="결과 발표">
         <header class="result-head">
-          <p class="result-kicker"><span class="rule-badge">${WIN_LABELS[o.winCondition]}</span> RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
+          <p class="result-kicker">RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
           <h2 class="result-title">${esc(hasLoser ? title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>
           <p class="result-note">값은 인구 구간의 중앙값이에요. 같으면 2030 인구(추정)로 가립니다.</p>
           ${o.sample ? '<p class="result-sample">샘플 데이터(실제 값 아님)</p>' : ''}

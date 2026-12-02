@@ -17,8 +17,5 @@ export const RULES = Object.freeze({
   BLACKJACK_TARGET_SPREAD: 0.3,
 });
 
-/** @type {ReadonlyArray<import('./types.js').WinConditionType>} */
+/** 승리 조건 — 명세의 MAX · MIN · BLACKJACK. 화면 문구는 카트리지가 정한다(해석 결정 #19). @type {ReadonlyArray<import('./types.js').WinConditionType>} */
 export const WIN_CONDITIONS = Object.freeze(['highest', 'lowest', 'target_closest']);
-
-/** 승리 조건 UI 라벨(해석 결정 #4). @type {Readonly<Record<import('./types.js').WinConditionType, string>>} */
-export const WIN_LABELS = Object.freeze({ highest: 'MAX', lowest: 'MIN', target_closest: 'BLACKJACK' });

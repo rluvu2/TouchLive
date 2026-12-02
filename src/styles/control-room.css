@@ -151,17 +151,6 @@ body.hub,
   outline-offset: 2px;
 }
 
-.rule-badge {
-  display: inline-block;
-  flex: none;
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--amber);
-  color: var(--amber);
-  font: 800 12px var(--font-mono);
-  letter-spacing: 0.1em;
-}
-
 .blink-dot,
 .tm-dot,
 .ticker-status .dot {
@@ -1117,11 +1106,6 @@ body.play {
   box-shadow: 0 0 24px rgba(245, 158, 11, 0.1);
 }
 
-.question-banner .rule-badge {
-  font-size: 15px;
-  padding: 4px 10px;
-}
-
 .question-text {
   flex: 1;
   min-width: 0;
@@ -1303,6 +1287,14 @@ body.play {
   white-space: nowrap;
   text-overflow: ellipsis;
   text-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+}
+
+/* 룰 이름은 명제 그대로라("18,400명에 가장 가까운 곳") 릴 폭을 넘으면 두 줄로 — 낱말 중간에서는 끊지 않는다(해석 결정 #19) */
+.reel-rule .reel-item {
+  white-space: normal;
+  word-break: keep-all;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .roulette-host.is-landed .reel {
