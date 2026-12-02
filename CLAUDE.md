@@ -169,12 +169,14 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답 
 - 실제 터치와 PC 디버그 핀(`Shift+클릭`)을 같은 '포인터 집합'으로 정규화해서 엔진에 넣는다. 그래야 PC에서 확인한 판정 로직이 터치에서도 그대로 돈다.
 - 디버그 마우스는 Pointer Events에서 `pointerType === 'mouse'`만 받는다. 터치는 Touch Events로 받으므로 `pointerType === 'touch'`까지 받으면 손가락이 두 번 잡힌다.
 - `navigator.vibrate`는 iOS Safari에 없다. 기능 감지 후 호출하고, 시각 피드백을 기본으로 삼는다. 크롬은 그 페이지에서 한 번이라도 탭(손을 뗌)한 뒤에만 진동을 허용한다(`touchstart`만으로는 안 된다). 그래서 손가락을 올린 채 맞는 첫 락온은 진동 없이 지나갈 수 있다 — `navigator.userActivation.hasBeenActive`를 확인하고 부른다.
-- 결과 패널처럼 스크롤이 필요한 오버레이는 `data-ui`로 터치 처리에서 빼고 `touch-action: pan-y`를 준다(`body`가 `none`이어도 스크롤 컨테이너 안에서는 동작한다 — 헤드리스에서 확인).
+- 결과 패널처럼 스크롤이 필요한 오버레이는 `data-ui`로 터치 처리에서 빼고 `touch-action: pan-x pan-y`를 준다(`body`가 `none`이어도 스크롤 컨테이너 안에서는 동작한다 — 헤드리스에서 확인). `pan-y`만 주면 돌린 무대(세로 폰)에서 스크롤이 아예 막힌다 — 브라우저(Chrome)는 허용 방향을 화면 기준으로 판단하는데, 돌린 무대에서는 목록의 세로가 화면의 가로다(2026-12-02 헤드리스 확인).
+- 다른 손가락이 화면에 남아 있으면 브라우저 스크롤은 닿은 손가락 전체의 중심이 움직인 만큼만 움직인다(락온하느라 올려 둔 손가락 6개 + 미는 손가락 1개면 1/5 남짓). 결과 목록은 그때만 미는 손가락을 직접 따라 넘기고(`resultView.js` `attachHeldFingerScroll`, 무대 좌표로 잰다), 손가락이 하나뿐이면 브라우저 스크롤(관성 포함)에 맡긴다.
 - iPhone은 동시 터치 인식 수가 적고(약 5개) 3손가락 시스템 제스처가 있다. 그래서 아이폰에서는 6인 이상이 어렵다. 대안이던 릴레이 모드는 사용자 결정으로 뺐다(해석 결정 #13). 다시 필요해지면 첫 커밋(57db87f)에 구현이 있다.
 - 상단 HUD 바는 노치를 피한다(`viewport-fit=cover` + `env(safe-area-inset-*)`). 가로로 든 아이폰은 노치가 옆에 오므로 지도 좌우 여백도 상단 바의 padding(안전 영역 포함)을 따른다.
 - **화면 꺼짐 방지**: 플레이 화면은 Screen Wake Lock(`src/pages/screenWakeLock.js`)으로 화면을 켜 둔다. 탭을 벗어났다 돌아오면 다시 걸고, 거절되면 다음 탭 때 다시 시도한다. **HTTPS나 localhost에서만** 동작한다 — 같은 Wi-Fi의 `http://192.168…` 주소로 폰에서 접속하면 브라우저가 기능을 내주지 않는다(배포 주소에서 확인). 상태는 `<html data-wake-lock>`(on · off · unsupported)에 남는다.
 - **가로 무대**(해석 결정 #15): 플레이 화면은 늘 가로다. 브라우저가 세로(회전 잠금 등)면 `LandscapeStage`가 무대(`.game`)를 시계 방향 90° 돌린다. 그래서
   - 무대 안 배치에 `getBoundingClientRect`를 쓰지 않는다(돌아간 상자가 나온다). `offsetTop` · `offsetHeight` · `clientWidth`를 쓴다.
+  - `touch-action`의 방향(pan-x · pan-y)은 무대가 아니라 화면 기준으로 판단된다(Chrome). 무대 안 스크롤 영역에는 두 방향을 다 연다.
   - 무대 안 요소는 `position: fixed`가 아니라 `absolute`다.
   - CSS 미디어 쿼리는 돌리기 전의 브라우저 크기를 보므로, 게임 화면의 크기별 스타일은 무대 클래스(`.is-short` = 무대 높이 500px 이하, `.is-rotated`)로 건다.
   - 노치 안전 영역은 `--sa-top/right/bottom/left` 변수로 쓰고, 무대가 돌아가면 방향을 바꿔 붙인다.
