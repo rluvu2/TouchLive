@@ -5,8 +5,17 @@
  */
 
 /**
+ * 카트리지에 넘기는 것 — track · onPageHide는 측정(해석 결정 #26)이다. 없으면 측정하지 않는다.
+ * @typedef {Object} CartridgeContext
+ * @property {import('../adapters/dataAdapter.js').DataAdapter} adapter
+ * @property {() => number} [random]
+ * @property {import('../engine/types.js').TrackFn} [track]
+ * @property {(cb: () => void) => void} [onPageHide]   페이지가 숨거나 닫힐 때 한 번 부를 함수를 건다(세션 요약)
+ */
+
+/**
  * @typedef {Object} CartridgeModule
- * @property {(root: HTMLElement, ctx: { adapter: import('../adapters/dataAdapter.js').DataAdapter }) => Promise<void>} mount
+ * @property {(root: HTMLElement, ctx: CartridgeContext) => Promise<void>} mount
  */
 
 /**

@@ -16,6 +16,7 @@ import { cycle, mountMapPickGame } from '../mapPickGame.js';
 /** @typedef {import('../../engine/types.js').SpotNode} SpotNode */
 /** @typedef {import('../mapPickGame.js').MapPickSpec} MapPickSpec */
 /** @typedef {import('../../adapters/dataAdapter.js').DataAdapter} DataAdapter */
+/** @typedef {import('../../engine/types.js').TrackFn} TrackFn */
 
 /**
  * 지표 하나 — 지금 그곳에 있는 사람 중 한 무리의 비율.
@@ -155,7 +156,8 @@ export const CROWD_MIX = Object.freeze({
 
 /**
  * @param {HTMLElement} root
- * @param {{ adapter: DataAdapter, random?: () => number }} ctx
+ * @param {{ adapter: DataAdapter, random?: () => number, track?: TrackFn, onPageHide?: (cb: () => void) => void }} ctx
+ *   track · onPageHide: 측정(해석 결정 #26) — 없으면 측정하지 않는다
  */
 export function mount(root, ctx) {
   return mountMapPickGame(root, ctx, CROWD_MIX);

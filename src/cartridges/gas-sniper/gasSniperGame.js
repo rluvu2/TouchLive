@@ -18,6 +18,7 @@ import { cycle, mountMapPickGame } from '../mapPickGame.js';
 /** @typedef {import('../../engine/types.js').StationNode} StationNode */
 /** @typedef {import('../mapPickGame.js').MapPickSpec} MapPickSpec */
 /** @typedef {import('../../adapters/dataAdapter.js').DataAdapter} DataAdapter */
+/** @typedef {import('../../engine/types.js').TrackFn} TrackFn */
 /** @typedef {'gasoline' | 'diesel'} FuelId */
 
 /** @type {ReadonlyArray<{ id: FuelId, label: string }>} */
@@ -149,7 +150,8 @@ export const GAS_SNIPER = Object.freeze({
 
 /**
  * @param {HTMLElement} root
- * @param {{ adapter: DataAdapter, random?: () => number }} ctx
+ * @param {{ adapter: DataAdapter, random?: () => number, track?: TrackFn, onPageHide?: (cb: () => void) => void }} ctx
+ *   track · onPageHide: 측정(해석 결정 #26) — 없으면 측정하지 않는다
  */
 export function mount(root, ctx) {
   return mountMapPickGame(root, ctx, GAS_SNIPER);

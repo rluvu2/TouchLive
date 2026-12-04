@@ -11,6 +11,7 @@ import { cycle, mountMapPickGame } from '../mapPickGame.js';
 /** @typedef {import('../../engine/types.js').SpotNode} SpotNode */
 /** @typedef {import('../mapPickGame.js').MapPickSpec} MapPickSpec */
 /** @typedef {import('../../adapters/dataAdapter.js').DataAdapter} DataAdapter */
+/** @typedef {import('../../engine/types.js').TrackFn} TrackFn */
 
 /**
  * 룰 이름 — 세 명제만 쓴다(해석 결정 #19). 룰렛 릴에 이 이름이 멈춘다.
@@ -58,7 +59,8 @@ export const HOTSPOT = Object.freeze({
 
 /**
  * @param {HTMLElement} root
- * @param {{ adapter: DataAdapter, random?: () => number }} ctx
+ * @param {{ adapter: DataAdapter, random?: () => number, track?: TrackFn, onPageHide?: (cb: () => void) => void }} ctx
+ *   track · onPageHide: 측정(해석 결정 #26) — 없으면 측정하지 않는다
  */
 export function mount(root, ctx) {
   return mountMapPickGame(root, ctx, HOTSPOT);

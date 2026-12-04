@@ -6,6 +6,8 @@
  * 게임마다 다른 것(데이터 · 고를 수 있는 장소 · 룰 뽑기 · 판정 값 · 문구)은 MapPickSpec으로 받는다.
  * 규칙 판단은 engine/, 그리기는 renderers/, 데이터는 adapters/가 한다. 여기에는 흐름만 둔다.
  * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
+ * 측정(해석 결정 #26)은 ctx.track으로만 보낸다(없으면 보내지 않는다). 흐름 · 화면 · 문구를 바꾸지 않고, 이벤트 이름 · 매개변수는
+ * docs/ANALYTICS.md 카탈로그 그대로다.
  */
 import { HUB_URL } from '../config.js';
 import { RULES } from '../engine/rules.js';
@@ -33,7 +35,9 @@ import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
 /** @typedef {import('../renderers/hud.js').HudResult} HudResult */
 /** @typedef {import('../renderers/resultView.js').ResultCopy} ResultCopy */
 /** @typedef {import('../renderers/rouletteView.js').ReelSpec} ReelSpec */
-/** @typedef {'loading' | 'overview' | 'roulette' | 'zoom' | 'pick' | 'locked' | 'reveal'} Phase */
+/** @typedef {import('../engine/types.js').TrackFn} TrackFn */
+/** @typedef {'loading' | 'overview' | 'roulette' | 'zoom' | 'pick' | 'locked' | 'reveal' | 'error'} Phase */
+/** 판을 시작한 까닭 — round_reason @typedef {'first' | 'next' | 'reroll' | 'retry'} RoundReason */
 
 /**
  * 게임마다 다른 것. 지도는 모두 지오 자산(121곳 영역)을 쓰고, 데이터는 기본 places_live.json(121곳)이다.
@@ -105,22 +109,59 @@ const TEMPLATE = `
 /** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** 데이터 나이(분) @param {string} iso */
+const ageMinutes = (iso) => Math.round((Date.now() - Date.parse(iso)) / 60_000);
+
+/** 룰의 측정 매개변수 — 지표 · 유종(round_metric)은 있는 게임만, 타깃은 BLACKJACK일 때만 @param {RoundRule} rule */
+const ruleParams = (rule) => ({
+  win_condition: rule.winCondition,
+  round_metric: rule.metric,
+  target_value: rule.winCondition === 'target_closest' ? rule.targetValue : undefined,
+});
+
 /**
  * @param {HTMLElement} root
- * @param {{ adapter: DataAdapter, random?: () => number }} ctx
+ * @param {{ adapter: DataAdapter, random?: () => number, track?: TrackFn, onPageHide?: (cb: () => void) => void }} ctx
+ *   track · onPageHide: 측정(해석 결정 #26) — 없으면 측정하지 않는다
  * @param {MapPickSpec} spec
  */
 export async function mountMapPickGame(root, ctx, spec) {
   const random = ctx.random ?? Math.random;
+  /** @type {TrackFn} */
+  const track = ctx.track ?? (() => {});
   const score = spec.score ?? ((/** @type {SpotNode[]} */ list) => list);
   const scanText = spec.scanText ?? SCAN_TEXT;
   const zoneName = spec.zoneName ?? defaultZoneName;
+  const dataset = spec.dataset ?? DATASET;
   root.innerHTML = TEMPLATE;
   const game = /** @type {HTMLElement} */ (root.querySelector('.game'));
   const stage = new LandscapeStage(game);
   /** 무대 안 요소 — 받는 쪽이 타입을 적으면(예: HTMLButtonElement) 그 타입으로 본다 @template {HTMLElement} T @param {string} sel @returns {T} */
   const $ = (sel) => /** @type {T} */ (/** @type {unknown} */ (game.querySelector(sel)));
   $('.question-text').textContent = scanText;
+
+  /** @type {Phase} */
+  let phase = 'loading';
+  // 세션 요약 — 페이지가 숨거나 닫힐 때 한 번(game_session_end)
+  const mountedAt = performance.now();
+  const session = { roundsStarted: 0, roundsCompleted: 0, rerolls: 0, retries: 0, ranksOpens: 0, maxPlayers: 0 };
+  ctx.onPageHide?.(() =>
+    track('game_session_end', {
+      rounds_started: session.roundsStarted,
+      rounds_completed: session.roundsCompleted,
+      rerolls: session.rerolls,
+      retries: session.retries,
+      ranks_opens: session.ranksOpens,
+      max_players: session.maxPlayers,
+      duration_sec: Math.round((performance.now() - mountedAt) / 1000),
+      game_phase: phase,
+    }),
+  );
+  /** @param {string} message @param {unknown} error */
+  const fatal = (message, error) => {
+    phase = 'error';
+    showFatal(game, message, error, () => track('nav_home', { ui_source: 'fatal', game_phase: 'error' }));
+  };
 
   /** @type {CartridgeData} */
   let data;
@@ -130,22 +171,40 @@ export async function mountMapPickGame(root, ctx, spec) {
   let meta;
   try {
     [data, geo, meta] = await Promise.all([
-      ctx.adapter.loadData(spec.dataset ?? DATASET),
+      ctx.adapter.loadData(dataset),
       ctx.adapter.loadAsset(GEO_ASSET),
       ctx.adapter.loadData(spec.metaDataset ?? META).catch(() => null),
     ]);
   } catch (e) {
-    showFatal(game, '실시간 데이터를 불러오지 못했습니다.', e);
+    track('data_status', { dataset, data_source: 'none', data_ok: false });
+    fatal('실시간 데이터를 불러오지 못했습니다.', e);
     return;
   }
   const nodes = spec.places ? spec.places(data) : data.nodes;
   const activeCount = activeNodes(nodes).length;
+  const sample = meta?.source === 'sample';
+  const dataSource = sample ? 'sample' : 'live'; // 화면의 LIVE · SAMPLE 표시와 같은 기준(메타가 없으면 LIVE)
+  const dataAge = ageMinutes(data.updatedAt);
   if (activeCount < RULES.SECTOR_MIN_PLACES) {
-    showFatal(game, `지금 값이 있는 장소가 ${activeCount}곳뿐이라 게임을 열 수 없습니다.`, null);
+    track('data_status', { dataset, data_source: dataSource, data_age_min: dataAge, data_ok: false });
+    fatal(`지금 값이 있는 장소가 ${activeCount}곳뿐이라 게임을 열 수 없습니다.`, null);
     return;
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const sample = meta?.source === 'sample';
+  const stale = Date.now() - Date.parse(data.updatedAt) > (spec.staleMs ?? STALE_MS);
+  track('game_ready', {
+    data_source: dataSource,
+    data_age_min: dataAge,
+    data_stale: stale,
+    active_places: activeCount,
+    stage_rotated: stage.rotated,
+    stage_w: stage.width,
+    stage_h: stage.height,
+    fullscreen_api: document.fullscreenEnabled === true,
+    vibrate_api: typeof navigator.vibrate === 'function',
+    load_ms: Math.round(performance.now()),
+  });
+  track('data_status', { dataset, data_source: dataSource, data_age_min: dataAge, data_ok: true });
 
   // ── 화면 요소 ──
   const hudTop = $('.hud-top');
@@ -165,7 +224,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   game.classList.toggle('is-sample', sample);
   tmLive.textContent = sample ? 'SAMPLE' : 'LIVE';
   tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
-  game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > (spec.staleMs ?? STALE_MS));
+  game.classList.toggle('is-stale', stale);
 
   /**
    * HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다.
@@ -191,11 +250,20 @@ export async function mountMapPickGame(root, ctx, spec) {
   const result = new ResultView(
     $('.result-host'),
     {
-      onNext: () => void startRound({}),
-      onRetry: () => round && void startRound({ sector: round.sector, rerolls: 0 }),
+      onNext: () => {
+        track('round_next', { round_index: roundIndex, ui_source: 'panel' });
+        void startRound({ reason: 'next' });
+      },
+      onRetry: () => {
+        if (!round) return;
+        track('round_retry', { round_index: roundIndex });
+        session.retries++;
+        void startRound({ reason: 'retry', sector: round.sector, rerolls: 0 });
+      },
       onClose: () => {
         result.hide();
         game.classList.remove('ranks-open');
+        track('ranks_close', { round_index: roundIndex });
       },
       homeHref: HUB_URL,
     },
@@ -203,8 +271,6 @@ export async function mountMapPickGame(root, ctx, spec) {
   );
   const tracker = createSelectionTracker();
 
-  /** @type {Phase} */
-  let phase = 'loading';
   /** @type {{ sector: MapSector, members: SpotNode[], rule: RoundRule, cartridge: GameCartridge } | null} */
   let round = null;
   /** 이번 판 결과 — 손가락 자리 말풍선(슬롯별)과 순위표에 쓴다 @type {{ ranked: RankedEntry[], rule: RoundRule, bubbles: Map<number, HudResult> } | null} */
@@ -213,6 +279,14 @@ export async function mountMapPickGame(root, ctx, spec) {
   let gen = 0;
   let raf = 0;
   let lastHint = '';
+  // 측정용 판 상태 — round_index는 다시 뽑기를 빼고 1부터 는다
+  let roundIndex = 0;
+  /** @type {RoundReason} */
+  let roundReason = 'first';
+  let pickStartedAt = 0;
+  let lockedAt = 0;
+  let lockResets = 0;
+  let lastProgress = 0;
 
   /** @param {Phase} p */
   function setPhase(p) {
@@ -266,7 +340,9 @@ export async function mountMapPickGame(root, ctx, spec) {
   // ── 버튼 ──
   rerollBtn.addEventListener('click', () => {
     if (phase !== 'pick' || rerollsLeft <= 0) return;
-    void startRound({ rerolls: rerollsLeft - 1 });
+    if (round) track('round_reroll', { round_index: roundIndex, ...ruleParams(round.rule), target_value: undefined }); // 버리는 룰
+    session.rerolls++;
+    void startRound({ reason: 'reroll', rerolls: rerollsLeft - 1 });
   });
 
   // 발표 화면의 [📋 순위표] [🎲 다음 판]
@@ -274,33 +350,65 @@ export async function mountMapPickGame(root, ctx, spec) {
     const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
     if (!(btn instanceof HTMLButtonElement) || phase !== 'reveal') return;
     if (btn.dataset.act === 'ranks') openRanks();
-    if (btn.dataset.act === 'next') void startRound({});
+    if (btn.dataset.act === 'next') {
+      track('round_next', { round_index: roundIndex, ui_source: 'bar' });
+      void startRound({ reason: 'next' });
+    }
   });
+
+  // 허브로 가는 링크 — 상단 🏠, 순위표의 [🏠 메인 허브]
+  $('.hud-home').addEventListener('click', () => track('nav_home', { ui_source: 'hud', game_phase: phase }), { passive: true });
+  $('.result-host').addEventListener(
+    'click',
+    (e) => {
+      if (e.target instanceof Element && e.target.closest('a[href]')) track('nav_home', { ui_source: 'panel', game_phase: phase });
+    },
+    { passive: true },
+  );
+
+  // 무대 회전 여부가 바뀔 때만(무대는 같은 이벤트로 먼저 다시 잰다)
+  let wasRotated = stage.rotated;
+  const onViewport = () => {
+    if (stage.rotated === wasRotated) return;
+    wasRotated = stage.rotated;
+    track('orientation_change', { stage_rotated: stage.rotated, stage_w: stage.width, stage_h: stage.height });
+  };
+  window.addEventListener('resize', onViewport, { passive: true });
+  window.addEventListener('orientationchange', onViewport, { passive: true });
 
   // 전체 화면(안드로이드 등 지원하는 브라우저만) — 주소창을 없애 지도를 넓게 쓴다. 가능하면 가로로 고정한다.
   if (document.fullscreenEnabled) {
     fullscreenBtn.hidden = false;
     fullscreenBtn.addEventListener('click', async () => {
+      const turningOn = !document.fullscreenElement;
       try {
-        if (document.fullscreenElement) {
+        if (!turningOn) {
           await document.exitFullscreen();
+          track('fullscreen_toggle', { fullscreen_state: 'off', success: true });
           return;
         }
         await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        track('fullscreen_toggle', { fullscreen_state: 'on', success: true });
         const orientation = /** @type {any} */ (screen.orientation);
         await orientation?.lock?.('landscape').catch(() => {});
       } catch {
         // 막혀도 게임은 그대로 된다
+        track('fullscreen_toggle', { fullscreen_state: turningOn ? 'on' : 'off', success: false });
       }
     });
   }
 
   // ── 라운드 흐름 ──
-  /** @param {{ sector?: MapSector, rerolls?: number }} o */
+  /** @param {{ reason: RoundReason, sector?: MapSector, rerolls?: number }} o */
   async function startRound(o) {
     const my = ++gen;
     stopLoop();
     rerollsLeft = o.rerolls ?? RULES.REROLLS_PER_ROUND;
+    roundReason = o.reason;
+    if (o.reason !== 'reroll') {
+      roundIndex++;
+      session.roundsStarted++;
+    }
 
     setPhase('overview');
     tracker.reset();
@@ -342,6 +450,7 @@ export async function mountMapPickGame(root, ctx, spec) {
       durationMs: RULES.ROULETTE_MS,
     });
     if (my !== gen) return;
+    track('roulette_spin', { round_index: roundIndex, round_reason: roundReason, level_name: planned.sectorName, ...ruleParams(rule) });
     await sleep(ROULETTE_HOLD_MS);
     if (my !== gen) return;
     roulette.hide();
@@ -359,6 +468,10 @@ export async function mountMapPickGame(root, ctx, spec) {
 
     tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
     setPhase('pick');
+    pickStartedAt = performance.now();
+    lockResets = 0;
+    lastProgress = 0;
+    track('level_start', { level_name: sector.sectorName, round_index: roundIndex, round_reason: roundReason, ...ruleParams(rule), place_count: members.length });
     // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
     for (const t of input.activeTouches()) {
       const m = toMap(t.x, t.y);
@@ -378,6 +491,8 @@ export async function mountMapPickGame(root, ctx, spec) {
     const step = () => {
       if (phase !== 'pick') return;
       const t = tracker.tick();
+      if (t.progress < lastProgress) lockResets++; // 게이지가 0이 아닌 값에서 떨어졌다(손가락을 떼거나 더하거나 장소를 바꿈)
+      lastProgress = t.progress;
       drawHud(t.progress, t.locked);
       if (t.justLocked) {
         void onLocked();
@@ -430,6 +545,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   async function onLocked() {
     const my = gen;
     stopLoop();
+    lockedAt = performance.now();
     setPhase('locked');
     drawHud(1, true);
     // 진동은 보너스다 — 시각 피드백이 기본(CLAUDE.md 7장). iOS Safari에는 vibrate가 없고,
@@ -472,6 +588,7 @@ export async function mountMapPickGame(root, ctx, spec) {
       if (l) bubbles.set(e.slot, { ...l, value: e.node.metricValue, unit: e.node.metricUnit, isFirst: e.isFirst, isLast: e.isLast });
     }
     revealed = { ranked, rule: r.rule, bubbles };
+    trackLevelEnd(r, ranked);
     setPhase('reveal');
     setHint('');
     rerollBtn.hidden = true; // 질문은 그대로 둔다 — 무엇으로 가렸는지 보이게
@@ -487,6 +604,40 @@ export async function mountMapPickGame(root, ctx, spec) {
     });
   }
 
+  /**
+   * 발표가 시작될 때 한 번 — 이 판의 결과 요약(level_end).
+   * @param {{ sector: MapSector, members: SpotNode[], rule: RoundRule }} r @param {RankedEntry[]} ranked
+   */
+  function trackLevelEnd(r, ranked) {
+    /** @type {Map<number, number>} */
+    const scoreCount = new Map();
+    for (const e of ranked) scoreCount.set(e.score, (scoreCount.get(e.score) ?? 0) + 1);
+    /** @param {(e: RankedEntry) => boolean} pick */
+    const labelsOf = (pick) => ranked.filter(pick).map((e) => e.node.label).join('/') || undefined;
+    session.roundsCompleted++;
+    session.maxPlayers = Math.max(session.maxPlayers, ranked.length);
+    track('level_end', {
+      level_name: r.sector.sectorName,
+      round_index: roundIndex,
+      round_reason: roundReason,
+      win_condition: r.rule.winCondition,
+      round_metric: r.rule.metric,
+      place_count: r.members.length,
+      players: ranked.length,
+      time_to_lock_ms: Math.round(lockedAt - pickStartedAt),
+      lock_resets: lockResets,
+      tie_count: ranked.filter((e) => (scoreCount.get(e.score) ?? 0) > 1).length,
+      all_tied: ranked.length > 1 && ranked.every((e) => e.rank === ranked[0].rank),
+      debug_pins: tracker.players().some((p) => p.key.startsWith('m:')),
+      picked_ids: tracker
+        .picks()
+        .map((p) => p.nodeId)
+        .join(','),
+      winner_label: labelsOf((e) => e.isFirst),
+      loser_label: labelsOf((e) => e.isLast),
+    });
+  }
+
   /** 손가락 자리마다 순위와 값 — 손을 떼도 자리는 남는다(락온한 추적기는 손가락을 놓지 않는다). */
   function drawResultHud() {
     if (revealed) hud.render(toHud(tracker.players(), revealed.bubbles), 1, true, hudArea());
@@ -497,6 +648,8 @@ export async function mountMapPickGame(root, ctx, spec) {
     if (!revealed) return;
     const { ranked, rule } = revealed;
     const copy = spec.result(rule);
+    track('ranks_open', { round_index: roundIndex });
+    session.ranksOpens++;
     game.classList.add('ranks-open'); // 발표 버튼은 자리만 남기고 숨긴다
     result.show({
       ranked,
@@ -507,13 +660,14 @@ export async function mountMapPickGame(root, ctx, spec) {
     });
   }
 
-  await startRound({});
+  await startRound({ reason: 'first' });
 }
 
 /**
  * @param {HTMLElement} game @param {string} message @param {unknown} error
+ * @param {() => void} [onHome] [🏠 메인 허브]를 누를 때(측정)
  */
-function showFatal(game, message, error) {
+function showFatal(game, message, error, onHome) {
   if (error) console.error(error);
   game.dataset.phase = 'error';
   game.innerHTML = `
@@ -527,4 +681,5 @@ function showFatal(game, message, error) {
     </div>`;
   /** @type {HTMLElement} */ (game.querySelector('.fatal-msg')).textContent = message;
   game.querySelector('[data-act="retry"]')?.addEventListener('click', () => location.reload());
+  if (onHome) game.querySelector('.fatal-actions a')?.addEventListener('click', onHome, { passive: true });
 }

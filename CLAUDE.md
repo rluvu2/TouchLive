@@ -25,7 +25,7 @@
 
 ## 2. 진행 현황과 작업 방식
 
-현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 같은 날 두 번째 종목 인구 구성 내기(`crowd-mix`, #23)를 더하면서 진행 흐름을 공용 `mapPickGame.js`로 옮겼고, 세 번째 종목 주유소 기름값 내기(`gas-sniper`, #24 — 오피넷 유가)를 같은 진행에 붙였다. 2026-12-04에는 결과 발표를 손가락 자리 그대로 보이게 바꾸고 순위표(오른쪽 패널)는 누를 때만 열게 했다(#25, 세 게임 공통). 실데이터 121곳 · 주유소 394곳 수집, 단위 테스트 75개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
+현재: **Phase 1(서울 핫플) 1차 구현 완료** — 사용자 요청("모든 화면이 클릭될 수 있도록")으로 1.1~1.5를 한 번에 만들었다(2026-11-30). 이어서 화면 꺼짐 방지, 폰 전용 Chwazi식 입력(해석 결정 #13), 늘 가로인 무대(#15), 확대한 화면 안 전부 선택(#11), 둘러앉아 보는 글씨 크기(#17), 게임별 주소(#16)를 더했고(2026-12-01), 룰 문구를 세 명제로 정리했다(#19, 2026-12-02). 같은 날 두 번째 종목 인구 구성 내기(`crowd-mix`, #23)를 더하면서 진행 흐름을 공용 `mapPickGame.js`로 옮겼고, 세 번째 종목 주유소 기름값 내기(`gas-sniper`, #24 — 오피넷 유가)를 같은 진행에 붙였다. 2026-12-04에는 결과 발표를 손가락 자리 그대로 보이게 바꾸고 순위표(오른쪽 패널)는 누를 때만 열게 했다(#25, 세 게임 공통). 2026-12-05에는 GA4 측정 · 허브 하단 애드센스 광고 한 자리 · 개인정보처리방침을 붙였다(#26 — 로컬 · 자동화 브라우저에서는 끄고, 게임 화면에는 광고가 없다). 실데이터 121곳 · 주유소 394곳 수집, 단위 테스트 87개, 헤드리스 Edge(터치 에뮬레이션, 세로 390×844 · 가로 844×390 · 667×375) 전체 흐름 점검까지 통과했다. 실시간 데이터는 커밋하지 않고 Actions가 Pages 배포본에만 넣는다(해석 결정 #18). 자동 갱신은 GAS 트리거가 5분마다 deploy 워크플로를 부른다(해석 결정 #20 · #21 — GitHub 예약 실행은 거의 돌지 않아 뺐다). 서울시 API 장애 때는 경고만 남기고 넘어간다(#22). 남은 것: 실기기 확인(1.4), 데이터 이용 조건 확인(1.2), GA4 DebugView 확인(1.8 — 사용자). 스프린트를 마치면 이 줄과 아래 체크박스를 갱신한다(명세를 고친 뒤에는 명세 §9 체크박스도).
 
 - [x] **1.1 뼈대 & 관제센터 허브** — 읽을 곳: 명세 §3, §5.1 / 이 파일 4장(폴더 구조)
   `index.html`, `play.html`, `src/styles/control-room.css`, `src/pages/hub.js`. 라이브 티커, 종목 카드 그리드(PLAY NOW 서울 핫플 · COMING SOON 지하철·CCTV·따릉이·주유소·기상청 · PHASE 3 LABS), 출처 푸터.
@@ -54,6 +54,10 @@
   `gas-sniper/index.html`, `src/cartridges/gas-sniper/gasSniperGame.js`, `scripts/fetch_gas_data.mjs`(→ `public/data/gas_live.json` · `gas_meta.json`), `data-src/seoul_boundary.json`(통계청 서울 경계), 공용 진행·렌더러에 게임별 데이터·점 노드 옵션, 배포 워크플로의 기름값 단계(Actions 캐시), 허브 카드.
   완료 기준: 룰렛이 구역 · 유종 · 룰을 뽑고, 리터당 가격(원)으로 판정·발표한다(동점은 다른 유종 가격). 자동 갱신이 오피넷 반영 시각마다 한 번만 받고 하루 240건을 넘지 않는다. 배포 주소에서 동작한다.
   상태: 구현, 단위 테스트(18개 추가), 실데이터 수집(서울 394곳 · 32건 · 1.7초), 상태 폴더·호출 장부 점검(호출 없이), 헤드리스 점검(844×390 손가락 3개 · 390×844 손가락 4개 · 동점 판 · 다음 판 버튼 · 허브 카드) 완료. 배포 완료(2026-12-02 — 처음엔 Secret에 서울시 키가 들어가 빈 결과였고, 고친 뒤 17:49 자동 실행이 16시 반영분 394곳을 받아 배포했다. 배포 주소에서 한 판 헤드리스로 확인, 허브 티커에 기름값 반영 시각). 남음: 실기기 확인.
+- [ ] **1.8 측정 · 광고 · 개인정보처리방침** — 읽을 곳: 이 파일 해석 결정 #26, [docs/ANALYTICS.md](docs/ANALYTICS.md) / 사용자 요청(2026-12-05): GA4 측정, 애드센스(허브 하단 배너 1개), 개인정보처리방침 — "GA4 맞춤 측정기준·측정항목은 아래 이벤트·매개변수 이름 그대로 등록해 둘 거야. 그러니 이름은 바꾸지 마"
+  `src/analytics/analytics.js` · `webVitals.js`, `src/ads/adsense.js`, `privacy.html` · `src/pages/privacy.js`, `docs/ANALYTICS.md`, 허브·게임 이벤트(`hub.js` · `play.js` · `mapPickGame.js`), `src/config.js`의 서비스 ID.
+  완료 기준: 카탈로그 이름 그대로 이벤트가 쌓이고, 로컬 · 자동화 브라우저에서는 구글 요청이 없고, 게임 화면 · 개인정보처리방침에 애드센스 코드가 없다. 게임 흐름 · 문구 · 배치는 그대로다. 배포 주소에서 동작한다.
+  상태: 구현, 단위 테스트 12개 추가(87개), 헤드리스 점검 완료 — 로컬 무디버그(구글 요청 0 · 광고 자리 점선 상자 · 오류 없음), `?ga_debug=1` 흐름(허브 select_content → 게임 game_ready → roulette_spin → level_start → Shift+클릭 핀 2개 → level_end → ranks_open → round_next → 다시 뽑기 → 회전 → game_session_end · web_vitals, 매개변수가 카탈로그와 같음), 배포 흉내(비로컬 호스트로 돌려 구글 요청은 모두 가로챔 — config에 debug_mode 없음, 광고 timeout · unfilled · filled · blocked, 게임 세 주소 · 개인정보처리방침에 애드센스 요청 0), 자동화 브라우저(광고 자리 없음), 같은 난수 씨앗 · 같은 손가락으로 세 게임의 DOM이 HEAD와 같음(844×390 손가락 3 · 390×844 손가락 4 · 667×375 손가락 5). 남음: 배포 확인, GA4 DebugView 확인(사용자), 실기기.
 
 작업 방식:
 
@@ -101,6 +105,7 @@ node --test
 - 저장소 루트를 그대로 서빙하므로 로컬과 GitHub Pages의 경로 구조가 같다(해석 결정 #1).
 - 로컬에서 수집한 데이터는 사이트에 올라가지 않는다. 사이트 데이터를 바꾸는 것은 배포 워크플로뿐이다(수동 갱신: Actions → `deploy` → Run workflow).
 - PC에서는 `Shift+클릭` 디버그 핀으로 판정 로직만 확인할 수 있다(일반 클릭은 무시). 제스처 간섭·진동·롱프레스 메뉴·동시 터치 한계는 실기기에서만 드러난다.
+- 로컬(localhost · 사설 IP)과 자동화 브라우저에서는 GA4 · 애드센스를 부르지 않는다 — 이벤트는 콘솔(`console.debug`, 상세 수준)에만 찍히고 허브 광고 자리는 점선 상자다. 측정을 보려면 주소에 `?ga_debug=1`(DebugView, 같은 탭에서 게임으로 이어진다 · `?ga_debug=0`으로 끔). 헤드리스 Edge는 `--enable-automation` 없이 띄우면 `navigator.webdriver`가 false다 — 배포 주소를 헤드리스로 볼 때는 그 플래그를 붙이거나 구글 도메인을 가로챈다(해석 결정 #26).
 
 ## 4. 아키텍처 — 3계층 분리 (Next.js 이관의 전제)
 
@@ -118,17 +123,19 @@ hotspot/index.html · crowd-mix/index.html · gas-sniper/index.html  (<html data
 Phase 1 기본 폴더 구조다(명세 §8 트리는 지하철 기준이다). 스프린트에서 파일을 더할 수 있다.
 
 ```
-index.html(메인) · hotspot/index.html · crowd-mix/index.html · gas-sniper/index.html(게임) · play.html(예전 주소 → 게임 주소) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
+index.html(메인) · hotspot/index.html · crowd-mix/index.html · gas-sniper/index.html(게임) · play.html(예전 주소 → 게임 주소) · privacy.html(개인정보처리방침) · .nojekyll · .gitignore · .env.example(.env는 커밋 제외)
 .github/workflows/deploy.yml             사이트 배포 + 실시간 인구 · 기름값 갱신(데이터는 배포본에만) · 자동 갱신은 GAS 트리거가 부른다
 data-src/                                장소 목록 xlsx · 영역 zip 원본 (지도 데이터 재생성용) · seoul_boundary.json(서울 경계 — 기름값 수집이 서울 밖 주유소를 뺄 때)
-docs/TOUCH_LIVE_SPEC.md
+docs/TOUCH_LIVE_SPEC.md · ANALYTICS.md(측정 · 광고 — 이벤트 카탈로그 · GA4 정의 · BigQuery 쿼리)
 public/assets/seoul_places.geo.json      121곳 영역 폴리곤 + 대표점 (지도 좌표, 정적) · favicon.svg
 public/data/places_live.json · meta.json 실시간 인구 · 연령대 · 성별 비율 — hotspot · crowd-mix가 같이 쓴다 (배포 워크플로가 만든다 · 커밋 제외)
 public/data/gas_live.json · gas_meta.json 서울 주유소 휘발유·경유 가격 — gas-sniper (배포 워크플로가 만든다 · 커밋 제외)
 scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · fetch_gas_data.mjs · pull_site_data.mjs · gas/deploy_trigger.gs(GAS 트리거 — gas는 Google Apps Script)
-src/config.js                            경로 설정 한 곳 (해석 결정 #1)
+src/config.js                            경로 · 외부 서비스 ID(GA4 · 애드센스) 한 곳 (해석 결정 #1 · #26)
 src/styles/control-room.css
-src/pages/  hub.js · play.js · screenWakeLock.js   페이지 진입점 · 화면 꺼짐 방지
+src/pages/  hub.js · play.js · privacy.js · screenWakeLock.js   페이지 진입점 · 화면 꺼짐 방지
+src/analytics/  analytics.js · webVitals.js   GA4 측정 · 웹 바이탈 (해석 결정 #26)
+src/ads/  adsense.js                     허브 하단 광고 자리 하나 (해석 결정 #26)
 src/adapters/  dataAdapter.js · staticJsonAdapter.js
 src/engine/  types.js · rules.js · touchController.js · rouletteEngine.js · scoringEngine.js
 src/renderers/  landscapeStage.js · svgMapCropRenderer.js · hud.js · rouletteView.js · resultView.js · format.js
@@ -148,6 +155,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
   - 지도는 늘 121곳 영역(지오 자산)을 그린다. 영역이 없는 노드(주유소)는 렌더러가 점으로 그리고 영역은 배경으로만 남는다(`SvgMapCropRenderer`의 `points`).
   - `ResultView`·`RouletteView`에는 게임 문구를 넣지 않는다. 제목·값 설명·카드 아랫줄·동점 설명(`ResultCopy`)과 릴(`ReelSpec[]`)은 카트리지가 준다. 값 표시는 단위로 정한다(`format.js` — `%`는 소수 한 자리, 차이는 `%p`).
 - **페이지** — 게임 페이지(`hotspot/index.html`)는 `<html data-game="hotspot">`로 카트리지를 정하고, `play.js`가 레지스트리(허용 목록)에서 찾아 동적 import한다. 쿼리 문자열로 임의 경로를 import하지 않는다. 예전 주소 `play.html?game=<id>`는 게임 주소로 보낸다. 새 종목은 `<id>/index.html`을 같은 모양으로 더한다.
+- **측정 · 광고**(`src/analytics/` · `src/ads/`, 해석 결정 #26) — 페이지 진입점(`hub.js` · `play.js` · `privacy.js`)만 import한다. 카트리지 · 엔진 · 렌더러는 측정 모듈을 import하지 않고 `ctx.track` · `ctx.onPageHide`(없으면 보내지 않는다)로만 보낸다. 측정 모듈도 import 시점에 `window` · `document`를 건드리지 않는다(Node 테스트가 순수 함수를 import한다). 이벤트를 더하거나 바꾸면 [docs/ANALYTICS.md](docs/ANALYTICS.md) 카탈로그부터 고친다.
 
 ## 5. 데이터 계약 (원문: 명세 §4)
 
@@ -223,7 +231,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
 - 룰렛 릴: hotspot 2칸(구역 · 룰), crowd-mix · gas-sniper 3칸(구역 · 지표/유종 · 룰 — 칸이 좁아 글씨 18px, 구역 이름도 두 줄까지).
 - 주유소 마커 이름은 "SK 서광"처럼 상표 + 줄인 이름이다. 이름 부분은 한 줄(한글 7자, 영문·숫자 0.6자)을 넘으면 줄임표로 자른다 — 두 줄을 넘으면 마커 상자(`MARKER_BOX`)를 벗어난다. 이름이 같은 주유소가 6 km 안에 있으면 ①②를 붙인다(`fetch_gas_data.mjs`).
 - 상단 텔레메트리 배지 상시 노출: `● LIVE | 15:55 갱신 | SECTOR: 광화문·덕수궁 일대 (14곳)`. 샘플 데이터면 LIVE 대신 `SAMPLE`을 LIVE 그린이 아닌 색으로 보인다(해석 결정 #14).
-- 출처 푸터(문구 그대로): "본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다." 지도도 서울열린데이터광장 데이터(주요 121장소 영역)로 그린다. 데이터셋 이용 조건(공공누리 유형 등)은 1.2에서 확인해 푸터에 반영한다. 기름값은 허브 푸터 아랫줄에 "유가정보: 오피넷(한국석유공사)"을 적는다 — 오피넷 저작권정책이 출처(한국석유공사) 표시를 요구한다. 서울 경계(통계청 센서스용 행정구역경계)도 같은 줄에 적는다.
+- 출처 푸터(문구 그대로): "본 서비스는 서울열린데이터광장 및 공공데이터포털의 공공데이터를 활용하여 제작되었습니다." 지도도 서울열린데이터광장 데이터(주요 121장소 영역)로 그린다. 데이터셋 이용 조건(공공누리 유형 등)은 1.2에서 확인해 푸터에 반영한다. 기름값은 허브 푸터 아랫줄에 "유가정보: 오피넷(한국석유공사)"을 적는다 — 오피넷 저작권정책이 출처(한국석유공사) 표시를 요구한다. 서울 경계(통계청 센서스용 행정구역경계)도 같은 줄에 적는다. 그 아래 마지막 줄에 개인정보처리방침(`privacy.html`) 링크를 두고, 그 위 광고 자리와 24px 이상 띄운다(#26).
 
 ## 9. 데이터 파이프라인과 API 키 (원문: 명세 §5.5 — Phase 1 데이터는 이 장이 원본)
 
@@ -345,7 +353,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
 - 경로는 항상 상대경로(`./…`)로 쓴다. `/`로 시작하는 루트 절대경로는 `/TouchLive/` 서브경로 배포에서 깨진다. `fetch()`의 상대경로는 모듈 파일이 아니라 **페이지 URL** 기준으로 풀린다는 점에 주의한다 — 페이지가 `/`와 `/hotspot/` 두 곳에 있으므로 데이터·에셋·페이지 주소는 `src/config.js`가 모듈 위치(`import.meta.url`) 기준으로 만든 것만 쓴다(해석 결정 #16).
 - 원본 파일(xlsx·zip)은 의존성 없이 읽는다. zip은 Node 내장 `zlib.inflateRawSync`로 메모리에서 풀고 XML·DBF·SHP는 직접 파싱한다. 디스크에 압축을 풀지 않는다.
 - 엔진 순수 로직(scoring · roulette · 터치 상태)은 `tests/*.test.mjs` + `node --test`로 검증한다. package.json을 만들게 되면 `"type": "module"`을 넣는다.
-- Phase 1에는 Next.js · TypeScript · Tailwind · 번들러 · GCP 코드를 들이지 않는다. 외부 라이브러리나 CDN을 추가하기 전에는 사용자에게 묻는다.
+- Phase 1에는 Next.js · TypeScript · Tailwind · 번들러 · GCP 코드를 들이지 않는다. 외부 라이브러리나 CDN을 추가하기 전에는 사용자에게 묻는다. 사용자가 승인한 외부 스크립트는 두 개뿐이다(2026-12-04): GA4 `https://www.googletagmanager.com/gtag/js?id=G-ZJJEBD13LK`, 애드센스 `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8936246992967992`(허브에서만). GTM 컨테이너(GTM-PMXNVCLG) 스니펫이나 web-vitals 같은 라이브러리는 쓰지 않는다(해석 결정 #26).
 
 ## 11. 해석 결정 (명세의 모순·누락을 이렇게 정리했다)
 
@@ -412,10 +420,18 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
     - 말풍선 자리는 손가락 위 60px가 먼저고, 겹치면 가까운 자리부터 위아래·옆으로 비켜 놓는다(`placeBubble`, 고를 때도 같다).
     - 하단 안내 자리에 `[📋 순위표]` `[🎲 다음 판]`. 순위표는 누를 때만 오른쪽에 겹쳐 열리고(지도는 움직이지 않는다) 버튼 3종과 닫기(✕)가 있다. 값 카운트업은 말풍선에서 했으므로 순위표는 최종 값을 바로 보인다.
     - 사용자 확인 전 기본안 두 가지는 미결 #8에 적었다.
+26. **측정 · 광고 · 개인정보처리방침** (2026-12-05 사용자 요청: GA4 측정, 애드센스 허브 하단 배너 1개, 개인정보처리방침 — "이름은 바꾸지 마") — 이벤트 카탈로그 · GA4 정의 · BigQuery 쿼리의 원본은 [docs/ANALYTICS.md](docs/ANALYTICS.md)다.
+    - GA4 측정 ID `G-ZJJEBD13LK`, 애드센스 게시자 `ca-pub-8936246992967992` · 허브 하단 slot `6076116771`은 `src/config.js`에 둔다(비밀 키가 아니다 — 페이지에 그대로 실린다). 이벤트 · 매개변수 이름은 GA4 맞춤 정의와 같아야 해서 바꾸지 않는다.
+    - 로컬(localhost · 127.x · `[::1]` · `*.local` · 사설 IP)과 자동화 브라우저(`navigator.webdriver === true`)에서는 gtag.js · adsbygoogle.js를 부르지 않고 이벤트를 `console.debug`로만 남긴다. 광고 자리는 로컬이면 점선 상자, 자동화 브라우저면 없앤다 — 로컬이 먼저다(로컬 헤드리스 점검에서 광고 자리 배치를 볼 수 있게). `?ga_debug=1`이면 어디서든 측정을 켜고 config에 `debug_mode: true`를 넣는다(sessionStorage로 같은 탭에서 이어지고 `?ga_debug=0`으로 지운다). 디버그는 광고를 켜지 않는다. 판정은 순수 함수 `analyticsMode`(`tests/analytics.test.mjs`).
+    - 헤드리스 Edge는 `--headless=new`와 원격 디버깅 포트만으로는 `navigator.webdriver`가 false다(2026-12-05 확인). 배포 주소를 헤드리스로 점검할 때는 `--enable-automation`을 붙이거나 CDP로 구글 도메인을 가로챈다 — 그러지 않으면 점검이 실제 측정 · 광고 노출로 잡힌다.
+    - 광고는 허브 하단 한 자리뿐이다. 게임 화면(`hotspot/` · `crowd-mix/` · `gas-sniper/` · `play.html`)과 `privacy.html`에는 애드센스 코드를 넣지 않는다 — 여럿이 손가락을 올린 채 버티는 화면이라 오클릭(무효 클릭)으로 계정이 제재받을 수 있다. 자동 광고는 계정에서 꺼 두었고, 새로고침 · 클릭 유도는 넣지 않는다. ads.txt는 루트 `rluvu2.github.io`에서 끝나 이 저장소에는 두지 않는다.
+    - 측정은 게임 흐름 · 화면 · 문구를 바꾸지 않는다 — 같은 난수 씨앗 · 같은 손가락으로 세 게임의 DOM이 이전 커밋과 같음을 헤드리스로 확인했다. 리스너는 passive이고 `preventDefault`를 부르지 않는다. 카트리지에는 `ctx.track`과, 세션 요약(`game_session_end`)을 위한 `ctx.onPageHide`를 넘긴다(요청에는 track만 있었지만 마지막 단계 `game_phase`는 진행 흐름 안에서만 알 수 있다).
+    - 페이지 숨김(`pagehide` · `visibilitychange` hidden) 리스너는 gtag.js를 넣기 전에 window 캡처로 하나만 걸고, 웹 바이탈 · 세션 요약은 거기서 페이지당 한 번 보낸다 — gtag의 언로드 전송보다 먼저 큐에 들어가게. 웹 바이탈은 라이브러리 없이 PerformanceObserver로 잰다.
+    - BigQuery(`touch-live-analytics` · `analytics_567394418` · 서울)는 결제를 연결하지 않은 샌드박스라 매일 내보내기만 되고 표는 60일 뒤 지워진다. 개인정보처리방침(`privacy.html`, 시행일 2026-12-05)의 보관 기간(GA4 14개월 · 분석 사본 60일)과 맞춘다 — 하나가 바뀌면 방침도 고치고 시행일을 바꾼다.
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 
-1~8은 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다.
+1~8은 **기본안으로 구현해 두었다**. 사용자가 다른 답을 주면 해당 코드만 고친다. 9는 아직 만들지 않았다.
 
 1. **[1.5] 완전 동률** — 2차 기준까지 같을 때의 처리, 그리고 `TARGET_AGE_RATE`가 20대인지 20·30대인지(명세에 '20대 비율'과 '2030 비율'이 섞여 있다). 구현한 기본안: 20·30대 합, 완전 동률은 공동 순위(1, 2, 2, 4…)이고 공동 꼴찌는 모두 당첨, 전원 동률이면 당첨자 없음(`scoringEngine.js`).
 2. **[1.1] 허브 티커 스포일러** — "현재 가장 붐비는 곳"이나 장소별 혼잡도 노출이 MAX/MIN 라운드의 정답 힌트가 될 수 있다. 구현한 기본안: 장소별 값 없이 갱신 시각과 등급별 장소 수만 보인다(`hub.js`).
@@ -427,6 +443,7 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
 8. **[#25] 발표 화면의 버튼과 붐빌 때의 말풍선** — 사용자 요청은 "액션을 취해야 사이드바"까지였다. 구현한 기본안 두 가지:
     - `[🎲 다음 판]`을 순위표 안에만 두지 않고 지도 화면 하단에도 둔다 — 순위표를 거쳐야만 넘어가면 매 판 패널을 열어야 해서 결국 강제가 된다(`mapPickGame.js`의 `.reveal-actions`).
     - 5명 이상(`hud.js`의 `CROWDED_PLAYERS`)이면 결과 말풍선에서 장소 이름을 빼고 한 줄(순위 · 값)로 줄인다 — 두 줄 말풍선 8개는 667×375에서 서로 겹쳤다(헤드리스 확인). 누구 것인지는 손가락 자리 · 색 · P번호로 본다(control-room.css `.hud-layer.is-crowded .bubble-place`).
+9. **[#26] H5 게임 광고(adBreak)** — 애드센스 H5 게임 광고 승인 전이라 만들지 않았다. 승인되면 `[🎲 다음 판]` · `[🔁 같은 구역 재도전]`에 adBreak `'next'`(판 사이 전면 광고)를 넣고, 결과는 `ad_break` 이벤트로 보낸다(매개변수는 그때 docs/ANALYTICS.md에 정한다). 보상형(rewarded)은 다시 뽑기 규칙(판당 1회)이 바뀌므로 그때 정한다. 게임 화면에 광고 코드가 들어가는 첫 경우라 #26의 '게임 화면에는 광고 없음'도 함께 고친다.
 
 ## 13. Phase 2 · 3 메모 (지금 만들지 않지만 막지도 않는다)
 

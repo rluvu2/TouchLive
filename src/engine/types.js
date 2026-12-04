@@ -134,6 +134,17 @@
  */
 
 /**
+ * 측정 이벤트 매개변수(GA4) — 이름은 docs/ANALYTICS.md 카탈로그 그대로 쓴다.
+ * undefined · null · NaN · Infinity는 보내기 전에 빠진다(analytics.js sanitizeParams).
+ * @typedef {Record<string, string | number | boolean | null | undefined>} TrackParams
+ */
+
+/**
+ * 측정 이벤트를 보내는 함수 — 카트리지는 ctx.track으로 받는다(없으면 아무것도 보내지 않는다).
+ * @typedef {(name: string, params?: TrackParams) => void} TrackFn
+ */
+
+/**
  * 화면 위 포인터 = 플레이어 한 명.
  * @typedef {Object} PlayerPointer
  * @property {string} key                't:<id>' 손가락 · 'm:<n>' PC 디버그 핀(Shift+클릭)
