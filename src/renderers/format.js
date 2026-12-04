@@ -49,3 +49,23 @@ export const formatValue = (n, unit) => `${formatMetric(n, unit)}${unit}`;
 
 /** 두 값의 차이 — 비율끼리의 차이는 %p("1.5%p"), 그 밖은 값과 같은 단위 @param {number} n @param {string} unit */
 export const formatDiff = (n, unit) => `${formatMetric(n, unit)}${unit === '%' ? '%p' : unit}`;
+
+/**
+ * 순위 이름 — 1위에는 "면제", 꼴찌에는 "당첨"을 붙이고, 같은 순위가 여럿이면 앞에 "공동"을 붙인다.
+ * 손가락 자리의 결과 말풍선과 순위표가 같이 쓴다.
+ * @param {{ slot: number, rank: number, isFirst: boolean, isLast: boolean }[]} ranked
+ * @returns {Map<number, { rank: string, note: string }>} 플레이어 슬롯 → 이름
+ */
+export function rankLabels(ranked) {
+  /** @type {Map<number, number>} */
+  const count = new Map();
+  for (const e of ranked) count.set(e.rank, (count.get(e.rank) ?? 0) + 1);
+  return new Map(
+    ranked.map((e) => {
+      const co = (count.get(e.rank) ?? 0) > 1 ? '공동 ' : '';
+      if (e.isLast) return [e.slot, { rank: `${co}꼴찌`, note: '당첨' }];
+      if (e.isFirst) return [e.slot, { rank: `${co}1위`, note: '면제' }];
+      return [e.slot, { rank: `${co}${e.rank}위`, note: '' }];
+    }),
+  );
+}

@@ -907,25 +907,9 @@ body.play {
   box-shadow: 0 0 0 2px var(--c);
 }
 
-.marker-tag {
-  position: absolute;
-  left: 50%;
-  bottom: 21px;
-  transform: translate(-50%, 4px);
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--c, var(--text));
-  color: var(--bg);
-  font: 900 14px var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.3s, transform 0.3s;
-}
-
-.map-root.show-values .marker.is-picked .marker-tag {
-  opacity: 1;
-  transform: translate(-50%, 0);
+/* 발표: 마커는 고르던 자리 그대로 — 찍지 않은 곳만 흐리게(해석 결정 #25) */
+.map-root[data-mode='reveal'] .marker:not(.is-picked) {
+  opacity: 0.3;
 }
 
 .marker.is-picked .marker-ring {
@@ -941,14 +925,10 @@ body.play {
   color: var(--c);
 }
 
-.marker.is-loser .marker-ring {
+/* 꼴찌 마커는 순위가 찍힌 뒤에 뛴다 — 값이 올라가는 동안 꼴찌가 먼저 보이지 않게 */
+.map-root.show-ranks .marker.is-loser .marker-ring {
   border-color: var(--loser);
   animation: loser-pulse 0.9s ease-in-out infinite;
-}
-
-.marker.is-loser .marker-tag {
-  background: var(--loser);
-  color: #ffffff;
 }
 
 @keyframes loser-pulse {
@@ -977,11 +957,6 @@ body.play {
   padding: 1px 5px;
   font-size: 14px;
   line-height: 1.15;
-}
-
-/* 발표(5명 이상): 지도 마커는 고리 + 순위만 — 이름·값은 결과 카드에 */
-.map-root.is-compact .marker.is-picked .marker-label {
-  display: none;
 }
 
 /* ── 터치 HUD ── */
@@ -1133,6 +1108,7 @@ body.play {
 
 .bubble {
   position: absolute;
+  z-index: 1; /* 나중에 그린 다른 사람의 조준선이 말풍선 글씨를 긋지 않게 */
   left: 0;
   top: 0;
   display: inline-flex;
@@ -1168,6 +1144,123 @@ body.play {
 
 .hud-layer.is-crowded .reticle-pulse {
   display: none;
+}
+
+/* ── 결과 발표: 손가락 자리 그대로 — 말풍선이 값(LED 카운트업)과 순위로 바뀐다(해석 결정 #25) ──
+   조준선은 손가락이 있던 자리 표시로만 작게 남긴다. */
+.hud-layer.is-result .reticle-pulse,
+.hud-layer.is-result .reticle-gauge,
+.hud-layer.is-result .reticle-locked {
+  display: none;
+}
+
+.hud-layer.is-result .reticle-scale {
+  transform: scale(0.55);
+  opacity: 0.75;
+}
+
+/* 윗줄 장소 이름(무엇을 골랐는지), 아랫줄 순위 · 값 */
+.bubble.is-result {
+  gap: 10px;
+  padding: 5px 14px 6px 12px;
+  border-radius: 16px;
+}
+
+.bubble.is-result .bubble-text {
+  display: grid;
+  justify-items: start;
+}
+
+.bubble-place {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.bubble-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+/* 5명 이상이면 한 줄로 — 순위 · 값만(누구 것인지는 손가락 자리 · 색 · P번호로). 두 줄 말풍선 8개는 가로 화면에 다 놓이지 않는다 */
+.hud-layer.is-crowded .bubble-place {
+  display: none;
+}
+
+.hud-layer.is-crowded .bubble.is-result {
+  padding: 5px 13px 5px 11px;
+  border-radius: 999px;
+}
+
+/* 순위 칸은 처음부터 자리를 잡아 두고(말풍선 크기가 그대로), 값이 다 올라가면 도장처럼 찍힌다 */
+.bubble-rank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 900 18px var(--font-mono);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.15s, transform 0.3s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.bubble-rank small {
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.hud-layer.show-ranks .bubble-rank {
+  opacity: 1;
+  transform: none;
+}
+
+.bubble.is-first .bubble-rank,
+.bubble.is-first .bubble-rank small {
+  color: var(--live);
+}
+
+.bubble-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.bubble .led {
+  display: inline-block;
+  font-size: 21px;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.bubble-value small {
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* 꼴찌: 순위가 찍히면 말풍선이 빨갛게 흔들린다. 자리는 transform으로 잡았으므로 흔들기는 translate 속성으로 한다 */
+.hud-layer.show-ranks .bubble.is-last {
+  background: var(--loser);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), 0 6px 18px rgba(0, 0, 0, 0.55);
+  animation: bubble-shake 0.45s ease-in-out 2;
+}
+
+.hud-layer.show-ranks .bubble.is-last .bubble-rank,
+.hud-layer.show-ranks .bubble.is-last small,
+.hud-layer.show-ranks .bubble.is-last .led {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+@keyframes bubble-shake {
+  25% {
+    translate: -4px 0;
+  }
+
+  75% {
+    translate: 4px 0;
+  }
 }
 
 /* ── 상단 HUD: [홈] [룰 · 질문 · 다시 뽑기] [전체 화면] ── */
@@ -1327,6 +1420,42 @@ body.play {
   color: #ffffff;
 }
 
+/* 발표: 안내 자리에 [📋 순위표] [🎲 다음 판] — 안내와 같은 높이라 하단 바(지도 여백)가 바뀌지 않는다(해석 결정 #25) */
+.reveal-actions {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  animation: fade-in 0.3s ease-out both;
+}
+
+.reveal-actions .btn {
+  min-height: 0;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.reveal-actions .btn:not(.btn-primary) {
+  background: var(--panel-solid);
+}
+
+/* 순위표가 열려 있는 동안은 자리만 남기고 숨긴다 */
+.game.ranks-open .reveal-actions {
+  visibility: hidden;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ── 겹쳐 뜨는 화면 ── */
 .overlay {
   position: absolute;
@@ -1471,7 +1600,8 @@ body.play {
   }
 }
 
-/* ── 결과 발표: 오른쪽 패널 [제목] / [스크롤되는 순위 목록] / [늘 보이는 버튼] ── */
+/* ── 순위표: 오른쪽 패널 [제목 · 닫기] / [스크롤되는 순위 목록] / [늘 보이는 버튼] ──
+   [📋 순위표]를 누를 때만 열리고, 지도는 움직이지 않은 채 그 위에 겹친다(해석 결정 #25). */
 .result-host {
   place-items: center end;
   padding: calc(var(--sa-top) + 10px) calc(var(--sa-right) + 10px) calc(var(--sa-bottom) + 10px) 10px;
@@ -1506,6 +1636,29 @@ body.play {
 .result-head,
 .result-actions {
   flex: none;
+}
+
+/* [RESULT · 기준 시각 ……… ✕] — 닫기는 머리글 줄에 둬서 제목이 폭을 다 쓰게 한다 */
+.result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.result-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: -7px -5px -7px 0; /* 머리글 줄 높이는 그대로 — 패널 안쪽 여백에 걸친다 */
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .result-kicker {
@@ -1754,6 +1907,10 @@ body.play {
 
 .game.is-short .hint {
   padding: 5px 12px;
+}
+
+.game.is-short .reveal-actions .btn {
+  padding: 5px 16px;
 }
 
 .game.is-short .lock-flash span {

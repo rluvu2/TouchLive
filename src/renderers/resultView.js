@@ -1,10 +1,11 @@
 // @ts-check
 /**
- * 결과 발표(명세 §5.6) — LED 카운트업 · 순위 카드(1위 면제 ~ 꼴찌 당첨) · 버튼 3종.
+ * 순위표(명세 §5.6) — 순위 카드(1위 면제 ~ 꼴찌 당첨) · 세부 수치 · 버튼 3종 · 닫기.
+ * 발표의 첫 장면은 손가락 자리의 결과 말풍선(hud.js)이고, 이 패널은 [📋 순위표]를 누를 때만 연다(해석 결정 #25).
  * 순위는 scoringEngine이 정했다. 여기서는 보여 주고 왜 그렇게 됐는지 설명만 한다.
  * 게임마다 다른 말(제목·값 설명·카드 아랫줄·동점 설명)은 카트리지가 ResultCopy로 넘긴다.
  */
-import { formatDiff, formatMetric, formatStamp } from './format.js';
+import { formatDiff, formatMetric, formatStamp, rankLabels } from './format.js';
 
 /** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
 /** @typedef {import('../engine/types.js').SpotNode} SpotNode */
@@ -19,10 +20,7 @@ import { formatDiff, formatMetric, formatStamp } from './format.js';
  * @property {(node: SpotNode) => string[]} details 카드 아랫줄 조각(인구 구간 등). 빈 문자열은 건너뛴다
  */
 
-const COUNT_UP_MS = 1300;
-
-/** @param {number} t */
-const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+const PANEL_IN_MS = 350; // 패널이 미끄러져 들어오는 시간(CSS panel-in) — 다 들어온 뒤 '당첨!' 도장을 찍는다
 
 /** @param {string} s */
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -30,7 +28,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export class ResultView {
   /**
    * @param {HTMLElement} host
-   * @param {{ onNext: () => void, onRetry: () => void, homeHref: string }} actions
+   * @param {{ onNext: () => void, onRetry: () => void, onClose: () => void, homeHref: string }} actions
    * @param {{ toLocal?: (clientX: number, clientY: number) => { x: number, y: number } }} [opts]
    *   toLocal: 화면 좌표 → 무대 좌표(무대가 돌아가 있을 수 있다 — LandscapeStage.toLocal)
    */
@@ -38,12 +36,13 @@ export class ResultView {
     this.host = host;
     this.actions = actions;
     this.toLocal = opts.toLocal ?? ((/** @type {number} */ x, /** @type {number} */ y) => ({ x, y }));
-    this.raf = 0;
+    this.timer = 0;
     host.addEventListener('click', (e) => {
       const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
       if (!(btn instanceof HTMLButtonElement)) return;
       if (btn.dataset.act === 'next') this.actions.onNext();
       if (btn.dataset.act === 'retry') this.actions.onRetry();
+      if (btn.dataset.act === 'close') this.actions.onClose();
     });
     this.attachHeldFingerScroll();
   }
@@ -93,12 +92,13 @@ export class ResultView {
   }
 
   /**
+   * 순위표를 연다. 값은 손가락 자리에서 이미 올라갔으므로 최종 값으로 바로 보인다.
    * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, sample: boolean, updatedAt?: string, copy: ResultCopy }} o
    *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보인다
-   * @returns {Promise<void>} 카운트업이 끝나면
    */
   show(o) {
-    cancelAnimationFrame(this.raf);
+    clearTimeout(this.timer);
+    const labels = rankLabels(o.ranked);
     const rankCount = new Map();
     for (const e of o.ranked) rankCount.set(e.rank, (rankCount.get(e.rank) ?? 0) + 1);
     const scoreCount = new Map();
@@ -107,8 +107,8 @@ export class ResultView {
 
     const cards = o.ranked
       .map((e) => {
-        const shared = (rankCount.get(e.rank) ?? 0) > 1 ? '공동 ' : '';
-        const badge = e.isLast ? `${shared}꼴찌<small>당첨</small>` : e.isFirst ? `${shared}1위<small>면제</small>` : `${shared}${e.rank}위`;
+        const label = labels.get(e.slot) ?? { rank: `${e.rank}위`, note: '' };
+        const badge = `${esc(label.rank)}${label.note ? `<small>${esc(label.note)}</small>` : ''}`;
         const unit = e.node.metricUnit;
         // 조각마다 줄바꿈을 막아 "16,000~18,/000명"처럼 숫자가 쪼개지지 않게 한다.
         const sub = o.copy
@@ -127,7 +127,7 @@ export class ResultView {
             <div class="rank-place"><span class="rank-chip">P${e.slot + 1}</span><span class="rank-name">${esc(e.node.label)}</span></div>
             <div class="rank-sub">${sub}</div>
           </div>
-          <div class="rank-value"><span class="led" data-to="${e.node.metricValue}" data-unit="${esc(unit)}">0</span><small>${esc(unit)}</small>${diff}</div>
+          <div class="rank-value"><span class="led">${esc(formatMetric(e.node.metricValue, unit))}</span><small>${esc(unit)}</small>${diff}</div>
           ${tie ? `<div class="rank-note">${esc(tie)}</div>` : ''}
           ${e.isLast ? '<span class="rank-stamp" aria-hidden="true">당첨!</span>' : ''}
         </li>`;
@@ -136,9 +136,12 @@ export class ResultView {
 
     this.host.hidden = false;
     this.host.innerHTML = `
-      <section class="result-panel" aria-label="결과 발표">
+      <section class="result-panel" aria-label="순위표">
         <header class="result-head">
-          <p class="result-kicker">RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
+          <div class="result-top">
+            <p class="result-kicker">RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
+            <button class="result-close" type="button" data-act="close" aria-label="순위표 닫기">✕</button>
+          </div>
           <h2 class="result-title">${esc(hasLoser ? o.copy.title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>
           <p class="result-note">${esc(o.copy.note)}</p>
           ${o.sample ? '<p class="result-sample">샘플 데이터(실제 값 아님)</p>' : ''}
@@ -152,39 +155,24 @@ export class ResultView {
       </section>`;
 
     const panel = /** @type {HTMLElement} */ (this.host.querySelector('.result-panel'));
-    const leds = /** @type {HTMLElement[]} */ ([...this.host.querySelectorAll('.led')]);
-    const ms = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : COUNT_UP_MS;
-    return new Promise((resolve) => {
-      const t0 = performance.now();
-      /** @param {number} now */
-      const step = (now) => {
-        const k = ms ? Math.min(1, (now - t0) / ms) : 1;
-        for (const el of leds) el.textContent = formatMetric(Number(el.dataset.to) * easeOutCubic(k), el.dataset.unit ?? '');
-        if (k < 1) {
-          this.raf = requestAnimationFrame(step);
-          return;
-        }
+    const motion = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // 패널이 다 들어오면 '당첨!' 도장을 찍고, 꼴찌 카드가 목록 아래에 가려 있으면 보이도록 내린다.
+    this.timer = setTimeout(
+      () => {
         panel.classList.add('is-done');
-        // 꼴찌(당첨) 카드가 목록 아래에 가려 있으면 보이도록 내린다 — 발표의 마지막 장면
         const list = /** @type {HTMLElement | null} */ (panel.querySelector('.rank-list'));
         const loser = /** @type {HTMLElement | null} */ (panel.querySelector('.rank-card.is-last'));
         if (list && loser) {
           const bottom = loser.offsetTop - list.offsetTop + loser.offsetHeight;
-          if (bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: bottom - list.clientHeight + 4, behavior: ms ? 'smooth' : 'auto' });
+          if (bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: bottom - list.clientHeight + 4, behavior: motion ? 'smooth' : 'auto' });
         }
-        resolve();
-      };
-      this.raf = requestAnimationFrame(step);
-    });
-  }
-
-  /** @returns {HTMLElement | null} */
-  panel() {
-    return this.host.hidden ? null : this.host.querySelector('.result-panel');
+      },
+      motion ? PANEL_IN_MS : 0,
+    );
   }
 
   hide() {
-    cancelAnimationFrame(this.raf);
+    clearTimeout(this.timer);
     this.host.hidden = true;
     this.host.replaceChildren();
   }

@@ -2,16 +2,17 @@
 /**
  * 지도 찍기 게임의 공용 진행(조립 + 상태 머신) — hotspot · crowd-mix · gas-sniper가 함께 쓴다(해석 결정 #23 · #24).
  * 전체 지도(0.8초) → 룰렛(1.5초) → 구역 줌인 → 선택·락온 → 발표.
+ * 발표는 지도를 움직이지 않고 손가락 자리 그대로 값과 순위를 보이며, 순위표(오른쪽 패널)는 누를 때만 연다(해석 결정 #25).
  * 게임마다 다른 것(데이터 · 고를 수 있는 장소 · 룰 뽑기 · 판정 값 · 문구)은 MapPickSpec으로 받는다.
  * 규칙 판단은 engine/, 그리기는 renderers/, 데이터는 adapters/가 한다. 여기에는 흐름만 둔다.
  * 화면은 늘 가로 무대(landscapeStage.js) 위에 그린다 — 무대 안 좌표는 모두 무대 좌표다(해석 결정 #15).
  */
 import { HUB_URL } from '../config.js';
 import { RULES } from '../engine/rules.js';
-import { activeNodes, buildRound, drawSector, frameNodes, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
+import { activeNodes, buildRound, drawSector, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
 import { rankPicks } from '../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker } from '../engine/touchController.js';
-import { formatStamp } from '../renderers/format.js';
+import { formatStamp, rankLabels } from '../renderers/format.js';
 import { TouchHud } from '../renderers/hud.js';
 import { LandscapeStage } from '../renderers/landscapeStage.js';
 import { ResultView } from '../renderers/resultView.js';
@@ -23,9 +24,13 @@ import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
 /** @typedef {import('../engine/types.js').GeoAsset} GeoAsset */
 /** @typedef {import('../engine/types.js').GameCartridge} GameCartridge */
 /** @typedef {import('../engine/types.js').MapSector} MapSector */
+/** @typedef {import('../engine/types.js').PlayerPointer} PlayerPointer */
+/** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
 /** @typedef {import('../engine/types.js').RoundRule} RoundRule */
 /** @typedef {import('../engine/types.js').SpotNode} SpotNode */
 /** @typedef {import('../adapters/dataAdapter.js').DataAdapter} DataAdapter */
+/** @typedef {import('../renderers/hud.js').HudPlayer} HudPlayer */
+/** @typedef {import('../renderers/hud.js').HudResult} HudResult */
 /** @typedef {import('../renderers/resultView.js').ResultCopy} ResultCopy */
 /** @typedef {import('../renderers/rouletteView.js').ReelSpec} ReelSpec */
 /** @typedef {'loading' | 'overview' | 'roulette' | 'zoom' | 'pick' | 'locked' | 'reveal'} Phase */
@@ -87,6 +92,10 @@ const TEMPLATE = `
       <span class="tm-sector">SECTOR: 스캔 중</span>
     </div>
     <p class="hint"></p>
+    <div class="reveal-actions" data-ui hidden>
+      <button class="btn" type="button" data-act="ranks">📋 순위표</button>
+      <button class="btn btn-primary" type="button" data-act="next">🎲 다음 판</button>
+    </div>
   </footer>
   <div class="overlay roulette-host" data-ui hidden></div>
   <div class="overlay result-host" data-ui hidden></div>
@@ -141,13 +150,13 @@ export async function mountMapPickGame(root, ctx, spec) {
   // ── 화면 요소 ──
   const hudTop = $('.hud-top');
   const hudBottom = $('.hud-bottom');
-  const banner = $('.question-banner');
   const questionText = $('.question-text');
   /** @type {HTMLButtonElement} */
   const rerollBtn = $('.reroll-btn');
   /** @type {HTMLButtonElement} */
   const fullscreenBtn = $('.fullscreen-btn');
   const hint = $('.hint');
+  const revealActions = $('.reveal-actions');
   const lockFlash = $('.lock-flash');
   const tmLive = $('.tm-live');
   const tmTime = $('.tm-time');
@@ -158,21 +167,23 @@ export async function mountMapPickGame(root, ctx, spec) {
   tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
   game.classList.toggle('is-stale', Date.now() - Date.parse(data.updatedAt) > (spec.staleMs ?? STALE_MS));
 
-  /** HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다. */
+  /**
+   * HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다.
+   * 순위표 패널은 넣지 않는다 — 발표 중에도 지도가 움직이지 않게 패널은 지도 위에 겹쳐 뜬다(해석 결정 #25).
+   */
   function measureInsets() {
-    const W = game.clientWidth;
     const H = game.clientHeight;
     const cs = getComputedStyle(hudTop); // 좌우 padding = 노치 안전 영역 + 여백
-    const ins = {
+    return {
       top: hudTop.offsetTop + hudTop.offsetHeight + 6,
       right: (parseFloat(cs.paddingRight) || 10) + 2,
       bottom: H - hudBottom.offsetTop + 6,
       left: (parseFloat(cs.paddingLeft) || 10) + 2,
     };
-    const panel = result.panel(); // 결과 패널은 오른쪽에 선다
-    if (panel) ins.right = Math.max(ins.right, W - panel.offsetLeft + 12);
-    return ins;
   }
+
+  /** 말풍선을 놓을 수 있는 세로 범위 — 상단·하단 HUD 사이 */
+  const hudArea = () => ({ top: hudTop.offsetTop + hudTop.offsetHeight + 4, bottom: hudBottom.offsetTop - 4 });
 
   const renderer = new SvgMapCropRenderer($('.map-stage'), geo, { insets: measureInsets, points: nodes });
   const hud = new TouchHud($('.hud-layer'));
@@ -182,6 +193,10 @@ export async function mountMapPickGame(root, ctx, spec) {
     {
       onNext: () => void startRound({}),
       onRetry: () => round && void startRound({ sector: round.sector, rerolls: 0 }),
+      onClose: () => {
+        result.hide();
+        game.classList.remove('ranks-open');
+      },
       homeHref: HUB_URL,
     },
     { toLocal: (x, y) => stage.toLocal(x, y) },
@@ -192,6 +207,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   let phase = 'loading';
   /** @type {{ sector: MapSector, members: SpotNode[], rule: RoundRule, cartridge: GameCartridge } | null} */
   let round = null;
+  /** 이번 판 결과 — 손가락 자리 말풍선(슬롯별)과 순위표에 쓴다 @type {{ ranked: RankedEntry[], rule: RoundRule, bubbles: Map<number, HudResult> } | null} */
+  let revealed = null;
   let rerollsLeft = 0;
   let gen = 0;
   let raf = 0;
@@ -242,12 +259,22 @@ export async function mountMapPickGame(root, ctx, spec) {
 
   renderer.onRelayout = () => {
     if (phase === 'pick') tracker.setTargets(renderer.getTargets(), { hysteresis: renderer.pxToMap(SNAP_HYSTERESIS_PX) });
+    else if (phase === 'locked') drawHud(1, true);
+    else if (phase === 'reveal') drawResultHud(); // 화면이 돌아가도 손가락 자리를 지도와 함께 옮긴다
   };
 
   // ── 버튼 ──
   rerollBtn.addEventListener('click', () => {
     if (phase !== 'pick' || rerollsLeft <= 0) return;
     void startRound({ rerolls: rerollsLeft - 1 });
+  });
+
+  // 발표 화면의 [📋 순위표] [🎲 다음 판]
+  revealActions.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
+    if (!(btn instanceof HTMLButtonElement) || phase !== 'reveal') return;
+    if (btn.dataset.act === 'ranks') openRanks();
+    if (btn.dataset.act === 'next') void startRound({});
   });
 
   // 전체 화면(안드로이드 등 지원하는 브라우저만) — 주소창을 없애 지도를 넓게 쓴다. 가능하면 가로로 고정한다.
@@ -281,7 +308,10 @@ export async function mountMapPickGame(root, ctx, spec) {
     result.hide();
     roulette.hide();
     renderer.clearReveal();
-    banner.hidden = false;
+    revealed = null;
+    game.classList.remove('ranks-open');
+    revealActions.hidden = true;
+    hint.hidden = false; // 안내 자리를 먼저 되돌린다 — 하단 바 높이로 지도 여백을 잰다
     rerollBtn.hidden = true;
     lockFlash.hidden = true;
     questionText.textContent = scanText;
@@ -363,20 +393,24 @@ export async function mountMapPickGame(root, ctx, spec) {
     raf = 0;
   }
 
+  /**
+   * 추적기의 플레이어 → HUD(무대 좌표). 발표 때는 슬롯별 결과를 붙여 말풍선을 순위 · 값으로 바꾼다.
+   * @param {PlayerPointer[]} players @param {Map<number, HudResult>} [results]
+   * @returns {HudPlayer[]}
+   */
+  function toHud(players, results) {
+    return players.map((p) => {
+      const c = renderer.mapToLocal(p.x, p.y);
+      const m = renderer.markerLocalPos(p.targetId);
+      return { key: p.key, slot: p.slot, x: c.x, y: c.y, tx: m?.x ?? null, ty: m?.y ?? null, label: byId.get(p.targetId)?.label ?? '', result: results?.get(p.slot) };
+    });
+  }
+
   /** @param {number} progress @param {boolean} locked */
   function drawHud(progress, locked) {
     const players = tracker.players();
     renderer.setOccupancy(new Map(players.map((p) => [p.targetId, p.slot])));
-    hud.render(
-      players.map((p) => {
-        const c = renderer.mapToLocal(p.x, p.y);
-        const m = renderer.markerLocalPos(p.targetId);
-        return { key: p.key, slot: p.slot, x: c.x, y: c.y, tx: m?.x ?? null, ty: m?.y ?? null, label: byId.get(p.targetId)?.label ?? '' };
-      }),
-      progress,
-      locked,
-      { top: hudTop.offsetTop + hudTop.offsetHeight + 4, bottom: hudBottom.offsetTop - 4 },
-    );
+    hud.render(toHud(players), progress, locked, hudArea());
     // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터.
     const n = players.length;
     if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
@@ -389,7 +423,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   function setHint(text) {
     if (text === lastHint) return;
     lastHint = text;
-    hint.textContent = text || ' ';
+    hint.textContent = text || ' '; // 보통 공백은 접혀서 줄 높이가 사라진다 — 줄바꿈 없는 공백으로 자리를 남긴다
     hint.style.visibility = text ? 'visible' : 'hidden';
   }
 
@@ -421,26 +455,55 @@ export async function mountMapPickGame(root, ctx, spec) {
     return t && t !== data.updatedAt ? `${formatStamp(t)} 기준` : '';
   };
 
+  /**
+   * 발표 — 지도와 마커는 고르던 자리 그대로 두고, 손가락 자리의 말풍선에서 값이 0부터 올라간 뒤 순위가 찍힌다.
+   * 순위표(오른쪽 패널)는 [📋 순위표]를 누를 때만 연다(해석 결정 #25).
+   */
   function reveal() {
     if (!round) return;
+    const my = gen;
     const r = round;
     const ranked = rankPicks({ winCondition: r.rule.winCondition, targetValue: r.rule.targetValue, picks: tracker.picks(), nodes: score(r.members, r.rule) });
-    hud.clear();
-    banner.hidden = true; // 결과 패널 제목이 같은 내용을 보여 준다 — 지도 공간을 넓힌다
+    const labels = rankLabels(ranked);
+    /** @type {Map<number, HudResult>} */
+    const bubbles = new Map();
+    for (const e of ranked) {
+      const l = labels.get(e.slot);
+      if (l) bubbles.set(e.slot, { ...l, value: e.node.metricValue, unit: e.node.metricUnit, isFirst: e.isFirst, isLast: e.isLast });
+    }
+    revealed = { ranked, rule: r.rule, bubbles };
     setPhase('reveal');
     setHint('');
-    renderer.reveal(ranked, frameNodes(ranked.map((e) => e.node)));
-    const copy = spec.result(r.rule);
-    const done = result.show({
+    rerollBtn.hidden = true; // 질문은 그대로 둔다 — 무엇으로 가렸는지 보이게
+    renderer.reveal(ranked);
+    drawResultHud();
+    void hud.countUp().then(() => {
+      if (my !== gen || phase !== 'reveal') return;
+      hud.showRanks();
+      renderer.showRanks();
+      // 안내 자리에 [📋 순위표] [🎲 다음 판] — 안내와 같은 높이라 하단 바(지도 여백)가 바뀌지 않는다
+      hint.hidden = true;
+      revealActions.hidden = false;
+    });
+  }
+
+  /** 손가락 자리마다 순위와 값 — 손을 떼도 자리는 남는다(락온한 추적기는 손가락을 놓지 않는다). */
+  function drawResultHud() {
+    if (revealed) hud.render(toHud(tracker.players(), revealed.bubbles), 1, true, hudArea());
+  }
+
+  /** 순위표(오른쪽 패널) — 누를 때만 연다. 지도는 움직이지 않고 패널이 그 위에 겹친다. */
+  function openRanks() {
+    if (!revealed) return;
+    const { ranked, rule } = revealed;
+    const copy = spec.result(rule);
+    game.classList.add('ranks-open'); // 발표 버튼은 자리만 남기고 숨긴다
+    result.show({
       ranked,
-      winCondition: r.rule.winCondition,
+      winCondition: rule.winCondition,
       sample,
       updatedAt: data.updatedAt,
       copy: { ...copy, details: (node) => [...copy.details(node), timeNote(node)] },
-    });
-    renderer.relayout(); // 결과 패널을 피해, 찍은 장소들에 맞춰 지도를 다시 맞춘다
-    void done.then(() => {
-      if (phase === 'reveal') renderer.revealValues();
     });
   }
 

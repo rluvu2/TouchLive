@@ -1,13 +1,32 @@
 // @ts-check
 /**
  * 터치 HUD — 회전하는 십자 조준선 + 레이더 파동 + 락온 게이지 + 말풍선(명세 §3, §5.4).
- * 엔진이 낸 상태를 그리기만 한다(해석 결정 #7). 좌표는 모두 화면(client) px다.
+ * 결과 발표 때는 손가락 자리의 말풍선이 그대로 값(LED 카운트업)과 순위로 바뀐다(해석 결정 #25).
+ * 엔진이 낸 상태를 그리기만 한다(해석 결정 #7). 좌표는 모두 무대 좌표(px)다.
  */
 import { RULES } from '../engine/rules.js';
+import { formatMetric } from './format.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const BUBBLE_MARGIN_PX = 8;
 const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
+const COUNT_UP_MS = 1300; // 결과 값이 0부터 올라가는 시간(LED 카운트업, 명세 §5.6)
+
+/** @param {number} t */
+const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * 결과 발표 — 이 플레이어의 말풍선이 순위와 값으로 바뀐다.
+ * @typedef {Object} HudResult
+ * @property {string} rank         "2위" · "공동 2위" · "꼴찌"
+ * @property {string} note         "면제" · "당첨" · ''
+ * @property {number} value        판정 값(metricValue) — 0부터 올라간다
+ * @property {string} unit         "명" · "%" · "원"
+ * @property {boolean} isFirst
+ * @property {boolean} isLast
+ */
 
 /**
  * @typedef {Object} HudPlayer
@@ -18,6 +37,7 @@ const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
  * @property {number | null} tx    스냅된 마커 위치
  * @property {number | null} ty
  * @property {string} label        스냅된 장소 이름
+ * @property {HudResult} [result]  결과 발표 — 있으면 말풍선이 "<장소> 찜" 대신 장소 이름과 순위 · 값을 보인다
  */
 
 /**
@@ -28,10 +48,45 @@ const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
  * @property {HTMLElement} bubble
  * @property {HTMLElement} text
  * @property {SVGLineElement} line
- * @property {string} label
+ * @property {string} content      지금 말풍선 내용 — 바뀔 때만 다시 그리고 크기를 잰다
  * @property {number} bw
  * @property {number} bh
+ * @property {{ el: HTMLElement, to: number, unit: string } | null} led  결과 값(카운트업)
  */
+
+/**
+ * 말풍선 자리 — 손가락 바로 위(60px)가 먼저고, 이미 놓은 말풍선과 겹치면 가까운 자리부터 위아래 · 옆으로 비켜 본다.
+ * 빈자리가 없으면 가장 덜 겹치는 자리에 둔다. 같은 입력이면 늘 같은 자리다.
+ * @param {{ x: number, y: number }} p 손가락 위치 @param {number} bw @param {number} bh 말풍선 크기
+ * @param {{ x: number, y: number, w: number, h: number }[]} placed 이미 놓은 말풍선
+ * @param {number} W 화면 폭 @param {number} minTop @param {number} maxBottom 놓을 수 있는 세로 범위
+ * @returns {{ x: number, y: number }}
+ */
+function placeBubble(p, bw, bh, placed, W, minTop, maxBottom) {
+  const step = bh + 4;
+  const above = p.y - RULES.BUBBLE_OFFSET_PX - bh / 2;
+  const below = p.y + RULES.BUBBLE_OFFSET_PX - bh / 2;
+  const ys = [above, above - step, below, above - 2 * step, below + step].filter((y) => y >= minTop && y + bh <= maxBottom);
+  if (!ys.length) ys.push(Math.min(Math.max(minTop, above), maxBottom - bh));
+  const shift = bw / 2 + 4;
+  const spots = [0, -shift, shift, -2 * shift, 2 * shift]
+    .flatMap((dx) => ys.map((y) => ({ x: Math.min(Math.max(p.x - bw / 2 + dx, BUBBLE_MARGIN_PX), W - bw - BUBBLE_MARGIN_PX), y, cost: Math.abs(dx) + Math.abs(y - above) })))
+    .sort((a, b) => a.cost - b.cost); // 안정 정렬 — 같은 거리면 위 목록 순서(가운데 → 왼쪽 → 오른쪽)
+  /** @param {{ x: number, y: number }} s */
+  const overlap = (s) =>
+    placed.reduce((sum, q) => sum + Math.max(0, Math.min(s.x + bw, q.x + q.w) - Math.max(s.x, q.x)) * Math.max(0, Math.min(s.y + bh, q.y + q.h) - Math.max(s.y, q.y)), 0);
+  let best = spots[0];
+  let least = Infinity;
+  for (const s of spots) {
+    const o = overlap(s);
+    if (o < least) {
+      best = s;
+      least = o;
+      if (o === 0) break;
+    }
+  }
+  return { x: best.x, y: best.y };
+}
 
 const RETICLE_SVG = `
 <svg class="reticle-cross" viewBox="-60 -60 120 120" aria-hidden="true">
@@ -51,6 +106,11 @@ export class TouchHud {
     layer.append(this.lines);
     /** @type {Map<string, HudItem>} */
     this.items = new Map();
+    /** 결과 값 카운트업 진행률 0~1 */
+    this.count = 0;
+    this.countRaf = 0;
+    /** 카운트업이 끝나기를 기다리는 쪽 — clear()로 멈춰도 풀어 준다 @type {(() => void) | null} */
+    this.countDone = null;
   }
 
   /** @param {HudPlayer} p @returns {HudItem} */
@@ -74,9 +134,10 @@ export class TouchHud {
       bubble,
       text: /** @type {HTMLElement} */ (bubble.querySelector('.bubble-text')),
       line,
-      label: '',
+      content: '',
       bw: 0,
       bh: 0,
+      led: null,
     };
     this.items.set(p.key, item);
     return item;
@@ -93,6 +154,7 @@ export class TouchHud {
     const maxBottom = Math.min(H - BUBBLE_MARGIN_PX, area?.bottom ?? H);
     this.lines.setAttribute('viewBox', `0 0 ${W} ${H}`);
     this.layer.classList.toggle('is-crowded', players.length >= CROWDED_PLAYERS);
+    this.layer.classList.toggle('is-result', players.some((p) => p.result));
     const seen = new Set();
     /** 이미 놓은 말풍선 — 서로 겹치면 위아래로 비켜 놓는다 @type {{ x: number, y: number, w: number, h: number }[]} */
     const placed = [];
@@ -108,22 +170,25 @@ export class TouchHud {
       it.gauge.setAttribute('stroke-dasharray', `${(progress * 100).toFixed(1)} 100`);
       it.tag.textContent = `P${p.slot + 1}`;
 
-      // 말풍선: 터치점 위 60px, 화면 밖이면 안쪽으로(명세 §5.4)
-      if (it.label !== p.label) {
-        it.label = p.label;
-        it.text.textContent = `${p.label} 찜`;
+      // 말풍선: 터치점 위 60px, 화면 밖이면 안쪽으로(명세 §5.4). 발표 때는 같은 자리에서 순위 · 값으로 바뀐다(해석 결정 #25)
+      const r = p.result;
+      const content = r ? `${p.label}|${r.rank}|${r.note}|${r.value}|${r.unit}` : `${p.label} 찜`;
+      if (it.content !== content) {
+        it.content = content;
+        if (r) {
+          this.fillResult(it, p.label, r);
+        } else {
+          it.text.textContent = content;
+          it.led = null;
+          it.bubble.classList.remove('is-result', 'is-first', 'is-last');
+        }
         it.bw = it.bubble.offsetWidth;
         it.bh = it.bubble.offsetHeight;
+        this.paintLed(it); // 크기는 최종 값으로 쟀다 — 카운트업 중에도 말풍선 폭이 그대로다
       }
-      const bx = Math.min(Math.max(p.x - it.bw / 2, BUBBLE_MARGIN_PX), W - it.bw - BUBBLE_MARGIN_PX);
-      const step = it.bh + 4;
-      const above = p.y - RULES.BUBBLE_OFFSET_PX - it.bh / 2;
-      const below = p.y + RULES.BUBBLE_OFFSET_PX - it.bh / 2;
-      const candidates = [above, above - step, below, above - 2 * step, below + step].filter((y) => y >= minTop && y + it.bh <= maxBottom);
-      const hits = (/** @type {number} */ y) => placed.some((r) => bx < r.x + r.w && bx + it.bw > r.x && y < r.y + r.h && y + it.bh > r.y);
-      const by = candidates.find((y) => !hits(y)) ?? candidates[0] ?? Math.min(Math.max(minTop, above), maxBottom - it.bh);
-      placed.push({ x: bx, y: by, w: it.bw, h: it.bh });
-      it.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px)`;
+      const spot = placeBubble(p, it.bw, it.bh, placed, W, minTop, maxBottom);
+      placed.push({ ...spot, w: it.bw, h: it.bh });
+      it.bubble.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`;
 
       // 손가락 → 스냅된 마커
       if (p.tx !== null && p.ty !== null && Math.hypot(p.tx - p.x, p.ty - p.y) > 4) {
@@ -139,6 +204,87 @@ export class TouchHud {
     for (const [key, it] of this.items) if (!seen.has(key)) this.drop(key, it);
   }
 
+  /**
+   * 말풍선을 결과로 바꾼다 — 윗줄 장소 이름, 아랫줄 [순위(면제·당첨) 값 단위]. 순위는 showRanks() 때 찍힌다.
+   * 이름을 남기는 것은 붙어 있는 장소끼리 말풍선이 서로의 마커 이름을 가려도 무엇을 골랐는지 보이게 하려는 것이다.
+   * 값 칸은 최종 값의 자릿수만큼 폭을 잡아 둔다(고정폭 숫자) — 카운트업 중에 말풍선이 흔들리지 않게.
+   * @param {HudItem} it @param {string} label 고른 장소 이름 @param {HudResult} r
+   */
+  fillResult(it, label, r) {
+    const place = document.createElement('span');
+    place.className = 'bubble-place';
+    place.textContent = label;
+    const rank = document.createElement('span');
+    rank.className = 'bubble-rank';
+    rank.textContent = r.rank;
+    if (r.note) {
+      const note = document.createElement('small');
+      note.textContent = r.note;
+      rank.append(note);
+    }
+    const final = formatMetric(r.value, r.unit);
+    const led = document.createElement('b');
+    led.className = 'led';
+    led.textContent = final;
+    led.style.minWidth = `${final.length}ch`;
+    const unit = document.createElement('small');
+    unit.textContent = r.unit;
+    const value = document.createElement('span');
+    value.className = 'bubble-value';
+    value.append(led, unit);
+    const line = document.createElement('span');
+    line.className = 'bubble-line';
+    line.append(rank, value);
+    it.text.replaceChildren(place, line);
+    it.bubble.classList.add('is-result');
+    it.bubble.classList.toggle('is-first', r.isFirst);
+    it.bubble.classList.toggle('is-last', r.isLast);
+    it.led = { el: led, to: r.value, unit: r.unit };
+  }
+
+  /** @param {HudItem} it */
+  paintLed(it) {
+    if (it.led) it.led.el.textContent = formatMetric(it.led.to * easeOutCubic(this.count), it.led.unit);
+  }
+
+  /**
+   * 결과 값을 0부터 올린다(LED 카운트업, 명세 §5.6).
+   * @returns {Promise<void>} 다 올라가면 — clear()로 멈춰도 끝난다
+   */
+  countUp() {
+    this.stopCount();
+    const ms = reducedMotion() ? 0 : COUNT_UP_MS;
+    return new Promise((resolve) => {
+      this.countDone = resolve;
+      const t0 = performance.now();
+      /** @param {number} now */
+      const step = (now) => {
+        this.count = ms ? Math.min(1, (now - t0) / ms) : 1;
+        for (const it of this.items.values()) this.paintLed(it);
+        if (this.count < 1) {
+          this.countRaf = requestAnimationFrame(step);
+          return;
+        }
+        this.stopCount();
+      };
+      this.countRaf = requestAnimationFrame(step);
+    });
+  }
+
+  /** 카운트업을 멈추고 기다리는 쪽을 풀어 준다. */
+  stopCount() {
+    cancelAnimationFrame(this.countRaf);
+    this.countRaf = 0;
+    const done = this.countDone;
+    this.countDone = null;
+    done?.();
+  }
+
+  /** 순위를 찍는다(카운트업이 끝난 뒤) — 꼴찌 말풍선은 빨갛게 흔들린다. */
+  showRanks() {
+    this.layer.classList.add('show-ranks');
+  }
+
   /** @param {string} key @param {HudItem} it */
   drop(key, it) {
     it.reticle.remove();
@@ -148,6 +294,9 @@ export class TouchHud {
   }
 
   clear() {
+    this.stopCount();
+    this.count = 0;
     for (const [key, it] of this.items) this.drop(key, it);
+    this.layer.classList.remove('is-result', 'show-ranks');
   }
 }

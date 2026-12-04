@@ -11,11 +11,7 @@ import { RULES, WIN_CONDITIONS } from './rules.js';
 /** @typedef {import('./types.js').CartridgeData} CartridgeData */
 /** @typedef {import('./types.js').GameCartridge} GameCartridge */
 
-// 구역 상자 여백 — 화면 맞춤은 렌더러가 한다
-const FRAME_PAD_RATIO = 0.12;
-const FRAME_MIN_PAD_M = 250;
-const FRAME_MIN_SIZE_M = 1200;
-// 구역 확대(해석 결정 #11)
+// 구역 확대(해석 결정 #11) — 화면 맞춤은 렌더러가 한다
 const DEFAULT_ASPECT = 2; // 화면 비율(가로/세로)을 모를 때 — 플레이 화면은 늘 가로다
 const MIN_HALF_WIDTH_M = 300; // 이보다 좁게 확대하지 않는다
 const EDGE_ROOM_RATIO = 1.12; // 마지막 장소가 화면 끝에 붙지 않게 상자를 더 넓힐 수 있는 최대 비율
@@ -42,26 +38,6 @@ export function createSeededRandom(seed) {
  */
 export function activeNodes(nodes) {
   return nodes.filter((n) => Number.isFinite(n.metricValue) && Number.isFinite(n.svgX) && Number.isFinite(n.svgY));
-}
-
-/**
- * 구역 상자 — 멤버 대표점을 감싸는 상자 + 여백(지도 좌표).
- * @param {SpotNode[]} members
- * @returns {MapSector['viewBox']}
- */
-export function frameNodes(members) {
-  let x0 = Math.min(...members.map((n) => n.svgX));
-  let x1 = Math.max(...members.map((n) => n.svgX));
-  let y0 = Math.min(...members.map((n) => n.svgY));
-  let y1 = Math.max(...members.map((n) => n.svgY));
-  const pad = Math.max(FRAME_MIN_PAD_M, Math.max(x1 - x0, y1 - y0) * FRAME_PAD_RATIO);
-  x0 -= pad;
-  x1 += pad;
-  y0 -= pad;
-  y1 += pad;
-  if (x1 - x0 < FRAME_MIN_SIZE_M) [x0, x1] = [(x0 + x1 - FRAME_MIN_SIZE_M) / 2, (x0 + x1 + FRAME_MIN_SIZE_M) / 2];
-  if (y1 - y0 < FRAME_MIN_SIZE_M) [y0, y1] = [(y0 + y1 - FRAME_MIN_SIZE_M) / 2, (y0 + y1 + FRAME_MIN_SIZE_M) / 2];
-  return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
 }
 
 /**

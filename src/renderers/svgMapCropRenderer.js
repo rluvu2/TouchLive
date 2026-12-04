@@ -6,9 +6,9 @@
  *   무대가 90° 돌아가 있을 수 있으므로 getBoundingClientRect를 쓰지 않는다.
  * - 글씨는 테이블 가운데 놓인 폰을 둘러앉아 보는 크기다(해석 결정 #17) — 마커 상자도 그 크기로 잡는다.
  * - 붙어 있는 장소는 마커를 벌려 그리고 실제 위치와 지시선으로 잇는다. 스냅 대상은 이 표시 위치다(해석 결정 #12).
- * - 게임 규칙은 판단하지 않는다. 값(metricValue)은 reveal() 이후에만 그린다.
+ * - 게임 규칙은 판단하지 않고 값(metricValue)도 그리지 않는다. 발표 때도 지도와 마커는 고르던 자리 그대로 두고
+ *   찍은 장소만 비춘다 — 순위와 값은 손가락 자리에 HUD가 보인다(해석 결정 #25).
  */
-import { formatValue } from './format.js';
 
 /** @typedef {import('../engine/types.js').GeoAsset} GeoAsset */
 /** @typedef {import('../engine/types.js').SpotNode} SpotNode */
@@ -23,11 +23,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const ZOOM_MS = 900;
 /** 마커가 차지하는 상자(px) — 이보다 가까우면 벌린다. top = 기준점(고리 중심) 위로 차지하는 높이 */
 // CSS의 마커 크기(control-room.css '마커')와 맞춘다.
-const MARKER_BOX = Object.freeze({ w: 128, h: 74, top: 16 }); // 선택 중: 고리 30px + 이름 15px 두 줄까지
-const MARKER_BOX_REVEAL = Object.freeze({ w: 156, h: 106, top: 48 }); // 발표: 위에 값 태그까지
-const MARKER_BOX_COMPACT = Object.freeze({ w: 66, h: 66, top: 48 }); // 발표(5명 이상): 고리 + 순위만
-const MARKER_BOX_DENSE = Object.freeze({ w: 108, h: 62, top: 13 }); // 선택 중인데 자리가 모자랄 때: 한 단계 작은 마커(이름 14px)
-const REVEAL_FULL_MAX = 4; // 이보다 많이 찍으면 지도 마커는 순위만 보인다(이름·값은 결과 카드에)
+const MARKER_BOX = Object.freeze({ w: 128, h: 74, top: 16 }); // 고리 30px + 이름 15px 두 줄까지
+const MARKER_BOX_DENSE = Object.freeze({ w: 108, h: 62, top: 13 }); // 자리가 모자랄 때: 한 단계 작은 마커(이름 14px)
 const EDGE_PAD_PX = 6;
 const INSET_GAP_PX = 6; // 게임이 HUD 경계에서 띄워 준 여백(measureInsets의 +6)
 const LEADER_MIN_PX = 6;
@@ -75,8 +72,6 @@ export class SvgMapCropRenderer {
     this.anim = 0;
     this.animating = false;
     this.occupancyKey = '';
-    /** 발표 중 남겨 둘 마커 @type {Set<string> | null} */
-    this.focusIds = null;
     /** 화면 배치가 바뀌면(크기 변경 등) 호출된다 @type {(() => void) | null} */
     this.onRelayout = null;
 
@@ -212,13 +207,12 @@ export class SvgMapCropRenderer {
   /** 서울 전체 지도(0.8초 연출의 첫 화면). */
   showOverview() {
     this.stopAnim();
-    this.focusIds = null;
     this.members = [];
     this.layout.clear();
     this.renderMarkers();
     this.setMembership(null);
     this.root.dataset.mode = 'overview';
-    this.root.classList.remove('show-values', 'is-compact');
+    this.root.classList.remove('show-ranks');
     this.box = this.geo.bounds;
     this.apply(this.fit(this.box));
   }
@@ -265,7 +259,6 @@ export class SvgMapCropRenderer {
    */
   zoomToSector(sector, candidates, o = {}) {
     this.stopAnim();
-    this.focusIds = null;
     const plan = this.planView(sector.viewBox, candidates, o.minCount ?? 1);
     this.members = plan.members;
     this.box = plan.box;
@@ -273,7 +266,7 @@ export class SvgMapCropRenderer {
     this.renderMarkers();
     this.setMembership(new Set(plan.members.map((n) => n.id)));
     this.root.dataset.mode = 'sector';
-    this.root.classList.remove('show-values', 'is-compact');
+    this.root.classList.remove('show-ranks');
     const from = this.view;
     const to = this.fit(this.box);
     const ms = reducedMotion() ? 0 : ZOOM_MS;
@@ -328,21 +321,13 @@ export class SvgMapCropRenderer {
     this.occupancyKey = '';
   }
 
-  /** 멤버 마커를 화면에 배치한다 — 상자끼리 겹치지 않게 벌린다(결정론적). */
+  /** 멤버 마커를 화면에 배치한다 — 상자끼리 겹치지 않게 벌린다(결정론적). 발표 중에도 같은 배치다. */
   layoutMarkers() {
     const W = this.root.clientWidth;
     const H = this.root.clientHeight;
-    // 발표 중에는 결과 패널이 화면을 가리므로 찍힌 장소만 남은 공간에 배치한다.
-    const focus = this.focusIds;
-    const list = focus ? this.members.filter((n) => focus.has(n.id)) : this.members;
-    /** @param {{ w: number, h: number, top: number }} b */
-    const capacity = (b) => {
-      const r = this.markerRange(b);
-      return (Math.floor((r.maxX - r.minX) / b.w) + 1) * (Math.floor((r.maxY - r.minY) / b.h) + 1);
-    };
-    let box = !focus ? MARKER_BOX : focus.size > REVEAL_FULL_MAX ? MARKER_BOX_COMPACT : MARKER_BOX_REVEAL;
-    const dense = !focus && capacity(box) < list.length; // 칸이 모자라면 한 단계 작은 마커로
-    if (dense) box = MARKER_BOX_DENSE;
+    const list = this.members;
+    const dense = this.markerCapacity() < list.length; // 칸이 모자라면 한 단계 작은 마커로
+    const box = dense ? MARKER_BOX_DENSE : MARKER_BOX;
     this.root.classList.toggle('is-dense', dense);
     const { minX, maxX, minY, maxY } = this.markerRange(box);
     /** @param {number} v */
@@ -379,9 +364,7 @@ export class SvgMapCropRenderer {
         const label = document.createElement('span');
         label.className = 'marker-label';
         label.textContent = byId.get(slot.id)?.label ?? slot.id;
-        const tag = document.createElement('span');
-        tag.className = 'marker-tag';
-        el.append(ring, label, tag);
+        el.append(ring, label);
         this.markerLayer.append(el);
         slot.el = el;
       }
@@ -430,41 +413,29 @@ export class SvgMapCropRenderer {
   }
 
   /**
-   * 발표: 지도를 어둡게 하고 찍은 장소만 비춘다. 값 태그는 revealValues() 때 보인다.
-   * 다음 relayout()부터 지도는 focusBox(찍은 장소를 감싸는 상자)에 맞춘다.
-   * @param {RankedEntry[]} ranked @param {MapSector['viewBox']} [focusBox]
+   * 발표: 지도와 마커는 고르던 자리 그대로 두고, 찍지 않은 곳만 어둡게 한다(해석 결정 #25).
+   * 꼴찌 마커는 showRanks() 때 빨갛게 뛴다 — 값이 올라가는 동안에는 누가 꼴찌인지 보이지 않게.
+   * @param {RankedEntry[]} ranked
    */
-  reveal(ranked, focusBox) {
+  reveal(ranked) {
     this.root.dataset.mode = 'reveal';
-    this.root.classList.remove('show-values');
-    this.focusIds = new Set(ranked.map((e) => e.node.id));
-    const compact = ranked.length > REVEAL_FULL_MAX;
-    this.root.classList.toggle('is-compact', compact);
-    if (focusBox) this.box = focusBox;
+    this.root.classList.remove('show-ranks');
     for (const e of ranked) {
       const s = this.layout.get(e.node.id);
       if (!s?.el) continue;
       s.el.classList.add('is-picked');
       s.el.classList.toggle('is-loser', e.isLast);
       s.el.style.setProperty('--c', `var(--player-${e.slot + 1})`);
-      const tag = s.el.querySelector('.marker-tag');
-      const rank = e.isLast ? '꼴찌' : `${e.rank}위`;
-      if (tag) tag.textContent = compact ? rank : `${rank} · ${formatValue(e.node.metricValue, e.node.metricUnit)}`;
     }
   }
 
-  revealValues() {
-    this.root.classList.add('show-values');
+  showRanks() {
+    this.root.classList.add('show-ranks');
   }
 
   clearReveal() {
-    this.focusIds = null;
-    this.root.classList.remove('show-values', 'is-compact');
-    for (const s of this.layout.values()) {
-      s.el?.classList.remove('is-picked', 'is-loser');
-      const tag = s.el?.querySelector('.marker-tag');
-      if (tag) tag.textContent = '';
-    }
+    this.root.classList.remove('show-ranks');
+    for (const s of this.layout.values()) s.el?.classList.remove('is-picked', 'is-loser');
     if (this.root.dataset.mode === 'reveal') this.root.dataset.mode = 'sector';
   }
 
