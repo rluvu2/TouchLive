@@ -423,7 +423,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   function setHint(text) {
     if (text === lastHint) return;
     lastHint = text;
-    hint.textContent = text || ' '; // 보통 공백은 접혀서 줄 높이가 사라진다 — 줄바꿈 없는 공백으로 자리를 남긴다
+    hint.textContent = text || '\u00A0'; // 보통 공백은 접혀서 줄 높이가 사라진다 — 줄바꿈 없는 공백으로 자리를 남긴다
     hint.style.visibility = text ? 'visible' : 'hidden';
   }
 
