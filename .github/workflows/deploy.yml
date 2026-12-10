@@ -96,6 +96,14 @@ jobs:
           path: .gas-state
           key: gas-state-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # 서울시 공공자전거 실시간 대여정보(약 2,700곳, 3건) — 실행마다 받는다(해석 결정 #27). 실패해도 직전 데이터로 배포한다.
+      - name: 따릉이 수집
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+        run: node scripts/fetch_bike_data.mjs
+
       - name: 배포할지 정하기
         id: decide
         env:

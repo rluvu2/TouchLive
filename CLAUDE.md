@@ -13,9 +13,10 @@
 - **Phase 1 종목 — 서울 핫플 실시간 인구 내기(`hotspot`)**: 서울시가 실시간 인구를 공개하는 주요 121장소(관광특구·고궁·인구밀집지역·발달상권·공원) 가운데 한 구역을 확대해 보여 주고, 각자 장소를 찍어 지금 그곳의 실시간 인구로 승부한다.
 - **Phase 1 종목 2 — 서울 핫플 인구 구성 내기(`crowd-mix`, "누가 모였나")**: 같은 121곳·같은 지도·같은 진행에 판마다 지표(연령대·성별 비율)를 하나 더 뽑아, 지금 그곳에 모인 사람 중 그 무리의 비율로 승부한다. 동네 성격을 알면 조금 유리하다(해석 결정 #23).
 - **Phase 1 종목 3 — 서울 주유소 기름값 내기(`gas-sniper`)**: 서울 주유소 약 400곳(오피넷)을 같은 지도·같은 진행으로 찍고, 판마다 유종(휘발유·경유)을 하나 더 뽑아 지금 오피넷에 올라온 리터당 가격으로 승부한다. 상표·셀프·동네를 알면 조금 유리하다(해석 결정 #24).
+- **Phase 1 종목 4 — 서울 따릉이 남은 자전거 내기(`bike-stock`)**: 서울 따릉이 대여소 약 2,700곳(서울시 공공자전거 실시간 대여정보)을 같은 지도·같은 진행으로 찍고, 지금 그 대여소에 남아 있는 자전거 수로 승부한다. 역 출구·한강·동네와 시간대를 알면 조금 유리하다(해석 결정 #27).
 - **핵심 가치**: 결과는 앱이 아니라 공공데이터가 정한다. 그래서 판정은 결정론적이고 설명 가능해야 한다.
 - **톤**: "서울 실시간 관제센터 HUD"(승강장 LED 전광판 + 교통 관제 레이더). 흔한 다크 네온이나 단색 원 터치 이펙트(Chwazi류)는 쓰지 않는다.
-- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/` · `…/TouchLive/crowd-mix/` · `…/TouchLive/gas-sniper/`이다(해석 결정 #16).
+- **저장소 · 배포**: https://github.com/rluvu2/TouchLive (기본 브랜치 `main`). GitHub Pages(소스: GitHub Actions — 9장 배포 워크플로)로 서브경로 `https://rluvu2.github.io/TouchLive/`에 배포된다(명세의 슬러그 `/touch-live` 대신 저장소 이름을 따른다). 메인(허브)은 `…/TouchLive/`, 게임은 게임마다 따로 `…/TouchLive/hotspot/` · `…/TouchLive/crowd-mix/` · `…/TouchLive/gas-sniper/` · `…/TouchLive/bike-stock/`이다(해석 결정 #16).
 
 | Phase | 프론트엔드 | 호스팅 / 백엔드 | 데이터 | 산출물 |
 |---|---|---|---|---|
@@ -59,6 +60,10 @@
   완료 기준: 카탈로그 이름 그대로 이벤트가 쌓이고, 로컬 · 자동화 브라우저에서는 구글 요청이 없고, 게임 화면 · 개인정보처리방침에 애드센스 코드가 없다. 게임 흐름 · 문구 · 배치는 그대로다. 배포 주소에서 동작한다.
   상태: 구현, 단위 테스트 12개 추가(87개), 헤드리스 점검 완료 — 로컬 무디버그(구글 요청 0 · 광고 자리 점선 상자 · 오류 없음), `?ga_debug=1` 흐름(허브 select_content → 게임 game_ready → roulette_spin → level_start → Shift+클릭 핀 2개 → level_end → ranks_open → round_next → 다시 뽑기 → 회전 → game_session_end · web_vitals, 매개변수가 카탈로그와 같음), 배포 흉내(비로컬 호스트로 돌려 구글 요청은 모두 가로챔 — config에 debug_mode 없음, 광고 timeout · unfilled · filled · blocked, 게임 세 주소 · 개인정보처리방침에 애드센스 요청 0), 자동화 브라우저(광고 자리 없음), 같은 난수 씨앗 · 같은 손가락으로 세 게임의 DOM이 HEAD와 같음(844×390 손가락 3 · 390×844 손가락 4 · 667×375 손가락 5). 배포 완료(2026-12-05 — 바꾼 파일 19개가 커밋본과 같다. 배포 주소 헤드리스: 자동화 브라우저는 측정 · 광고 꺼짐, 사람 브라우저 경로(구글 요청은 모두 가로챔)는 config에 debug_mode 없음 · 허브만 애드센스 요청 · 게임 세 주소와 방침 페이지는 애드센스 요청 0 · hotspot 한 판의 이벤트 순서와 매개변수가 카탈로그와 같음). 남음: GA4 DebugView 확인(사용자), 실기기.
 
+- [ ] **1.9 네 번째 종목 — 서울 따릉이 남은 자전거 내기(`bike-stock`)** — 읽을 곳: 이 파일 해석 결정 #27 / 사용자 요청(2026-12-10): "지금 가지고 있는 API키를 통해서 할 수 있는 게임 하나 만들어봐"
+  `bike-stock/index.html`, `src/cartridges/bike-stock/bikeStockGame.js`, `scripts/fetch_bike_data.mjs`(→ `public/data/bike_live.json` · `bike_meta.json`), 배포 워크플로의 따릉이 단계, `pull_site_data.mjs`, 허브 카드(COMING SOON '따릉이 눈치게임' → PLAY NOW CH.04), `rules.js`의 `BIKE_TARGET_STEP`.
+  상태: 구현, 단위 테스트 7개 추가(94개), 실데이터 수집(받은 2,746곳 중 서울 안 2,718곳 · 3건 · 0.7초), 헤드리스 점검(CDP · 844×390 '가장 적은 곳' · 390×844 '가장 많은 곳', Shift+클릭 핀 3개 — 판정 · 결과 말풍선 · 하단 버튼 맞음, JS 오류 0) 완료(2026-12-10). 남음: 커밋 · 배포(사용자 확인), 배포 주소 확인, 실기기 확인.
+
 작업 방식:
 
 - 사용자가 따로 요청하지 않으면 한 번에 한 스프린트만 한다. 다음 스프린트나 Phase 2·3 기능을 미리 만들지 않는다.
@@ -96,6 +101,10 @@ node --env-file-if-exists=.env scripts/fetch_gas_data.mjs
 # 개발용 기름값 샘플(서울 안 임의 위치 · 임의 가격, SAMPLE 표시)
 node scripts/fetch_gas_data.mjs --sample
 
+# 따릉이 수집(키는 SEOUL_API_KEY — 1,000곳씩 3건) · 개발용 샘플
+node --env-file-if-exists=.env scripts/fetch_bike_data.mjs
+node scripts/fetch_bike_data.mjs --sample
+
 # 엔진 단위 테스트 (tests/*.test.mjs)
 node --test
 ```
@@ -130,6 +139,7 @@ docs/TOUCH_LIVE_SPEC.md · ANALYTICS.md(측정 · 광고 — 이벤트 카탈로
 public/assets/seoul_places.geo.json      121곳 영역 폴리곤 + 대표점 (지도 좌표, 정적) · favicon.svg
 public/data/places_live.json · meta.json 실시간 인구 · 연령대 · 성별 비율 — hotspot · crowd-mix가 같이 쓴다 (배포 워크플로가 만든다 · 커밋 제외)
 public/data/gas_live.json · gas_meta.json 서울 주유소 휘발유·경유 가격 — gas-sniper (배포 워크플로가 만든다 · 커밋 제외)
+public/data/bike_live.json · bike_meta.json 서울 따릉이 대여소 거치 대수 — bike-stock (배포 워크플로가 만든다 · 커밋 제외)
 scripts/  dev-server.mjs · build_place_geo.mjs · fetch_place_data.mjs · fetch_gas_data.mjs · pull_site_data.mjs · gas/deploy_trigger.gs(GAS 트리거 — gas는 Google Apps Script)
 src/config.js                            경로 · 외부 서비스 ID(GA4 · 애드센스) 한 곳 (해석 결정 #1 · #26)
 src/styles/control-room.css
@@ -428,6 +438,14 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
     - 측정은 게임 흐름 · 화면 · 문구를 바꾸지 않는다 — 같은 난수 씨앗 · 같은 손가락으로 세 게임의 DOM이 이전 커밋과 같음을 헤드리스로 확인했다. 리스너는 passive이고 `preventDefault`를 부르지 않는다. 카트리지에는 `ctx.track`과, 세션 요약(`game_session_end`)을 위한 `ctx.onPageHide`를 넘긴다(요청에는 track만 있었지만 마지막 단계 `game_phase`는 진행 흐름 안에서만 알 수 있다).
     - 페이지 숨김(`pagehide` · `visibilitychange` hidden) 리스너는 gtag.js를 넣기 전에 window 캡처로 하나만 걸고, 웹 바이탈 · 세션 요약은 거기서 페이지당 한 번 보낸다 — gtag의 언로드 전송보다 먼저 큐에 들어가게. 웹 바이탈은 라이브러리 없이 PerformanceObserver로 잰다.
     - BigQuery(`touch-live-analytics` · `analytics_567394418` · 서울)는 결제를 연결하지 않은 샌드박스라 매일 내보내기만 되고 표는 60일 뒤 지워진다. 개인정보처리방침(`privacy.html`, 시행일 2026-12-05)의 보관 기간(GA4 14개월 · 분석 사본 60일)과 맞춘다 — 하나가 바뀌면 방침도 고치고 시행일을 바꾼다.
+
+27. **네 번째 종목 — 서울 따릉이 남은 자전거 내기(`bike-stock`)** (2026-12-10 사용자 요청: "지금 가지고 있는 API키를 통해서 할 수 있는 게임 하나 만들어봐 50분까지" — `.env`에 채워진 키가 `SEOUL_API_KEY`뿐이라 같은 키로 되는 따릉이 `bikeList`를 골랐다. 허브의 COMING SOON '따릉이 눈치게임' 카드를 이것으로 바꿨다)
+    - 같은 지도 확대 · 같은 진행(`mapPickGame.js`), 룰렛 2칸(구역 · 룰). 대여소는 점 · 마커이고 121곳 영역은 배경이다(gas-sniper와 같다).
+    - 값 = 지금 거치된 자전거 수(`parkingBikeTotCnt`, 대). 동점은 거치율(`shared` = 거치 대수 ÷ 거치대 수, %)로 가린다 — 가장 많은 곳 · 가까운 곳은 높은 쪽, 가장 적은 곳은 낮은 쪽이 앞. 그래도 같으면 공동 순위(미결 #1과 같다). 빈 대여소(0대)가 약 7%라 '가장 적은 곳' 판에 공동 꼴찌가 나올 수 있다.
+    - 문구(#19): "남은 따릉이가 가장 많은 곳" · "…가장 적은 곳" · "…12대에 가장 가까운 곳". BLACKJACK 타깃은 구역 값의 최소~최대 사이, 1대 단위(`BIKE_TARGET_STEP`). 룰렛 숫자 자리는 "○○".
+    - 구역 이름은 중심 대여소 이름("가좌삼거리 일대") — 대여소가 빽빽해 구역이 몇백 m라 가장 가까운 주요 장소 이름보다 정확하다. 마커 이름은 앞 번호("102.")와 괄호 설명을 뗀 두 줄까지(한 줄 한글 7자, 넘으면 줄임표 — `bikeLabel`).
+    - 수집(`fetch_bike_data.mjs`): `http://openapi.seoul.go.kr:8088/{KEY}/json/bikeList/{시작}/{끝}/` 1,000곳씩 3건, 서울 경계 30 m 안만 남긴다. 응답에 기준 시각이 없어 `updatedAt`은 받은 시각(KST, 분 단위)이다. 2,000곳 미만 · 검증 실패면 기존 JSON을 덮지 않는다.
+    - 배포 워크플로는 실행마다 받는다(`continue-on-error` — 실패해도 `pull_site_data.mjs`가 받은 직전 데이터로 배포). 하루 약 860건이고 일반 키 서비스에는 하루 한도가 없다(9장). 따릉이 데이터가 실행마다 바뀌므로 new-slot 실행도 사실상 늘 배포된다(전에도 5분 구간마다 배포했다).
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 

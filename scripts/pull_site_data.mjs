@@ -10,6 +10,7 @@
 // 사용: node scripts/pull_site_data.mjs [사이트 주소]   (생략하면 https://rluvu2.github.io/TouchLive)
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { BIKE_FILES, validateBikeOutputs } from './fetch_bike_data.mjs';
 import { GAS_FILES, validateGasOutputs } from './fetch_gas_data.mjs';
 import { FILES, validateOutputs } from './fetch_place_data.mjs';
 
@@ -97,6 +98,15 @@ async function main() {
       metaFile: GAS_FILES.meta,
       validate: validateGasOutputs,
       count: (data) => `주유소 ${data.nodes.length}곳`,
+    }),
+    pull(site, {
+      label: '따릉이',
+      live: 'bike_live.json',
+      meta: 'bike_meta.json',
+      liveFile: BIKE_FILES.live,
+      metaFile: BIKE_FILES.meta,
+      validate: validateBikeOutputs,
+      count: (data) => `대여소 ${data.nodes.length}곳`,
     }),
   ]);
 }
