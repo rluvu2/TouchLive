@@ -1,8 +1,12 @@
 // 값 표시 형식 — 비율(%)은 소수 한 자리, 차이는 %p. 인구(명)는 정수에 천 단위 쉼표.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DATA_STALE_MS } from '../src/engine/rules.js';
-import { formatDiff, formatMetric, formatValue, isStale, rankLabels } from '../src/renderers/format.js';
+import { questionFor as bikeQuestion } from '../src/cartridges/bike-stock/bikeStockGame.js';
+import { METRICS, questionFor as crowdQuestion } from '../src/cartridges/crowd-mix/crowdMixGame.js';
+import { FUELS, questionFor as gasQuestion } from '../src/cartridges/gas-sniper/gasSniperGame.js';
+import { questionFor as hotspotQuestion } from '../src/cartridges/hotspot/hotspotGame.js';
+import { DATA_STALE_MS, WIN_CONDITIONS } from '../src/engine/rules.js';
+import { formatDiff, formatMetric, formatValue, isStale, rankLabels, splitQuestion } from '../src/renderers/format.js';
 
 test('비율은 소수 한 자리, 인구는 정수', () => {
   assert.equal(formatValue(22.4, '%'), '22.4%');
@@ -39,4 +43,24 @@ test('묵은 데이터: 기준 시각이 기준보다 오래됐거나 없으면 
   assert.equal(isStale('2026-12-18T10:30:00+09:00', DATA_STALE_MS.bike, now), true); // 따릉이는 한 시간
   assert.equal(isStale(undefined, DATA_STALE_MS.places, now), true);
   assert.equal(isStale('어제', DATA_STALE_MS.places, now), true);
+});
+
+test('질문의 룰 부분 — 룰 색으로 칠할 곳(QA 지침 1.2 · 2.1)', () => {
+  assert.deepEqual(splitQuestion('실시간 인구가 가장 많은 곳'), ['실시간 인구가 ', '가장 많은 곳']);
+  assert.deepEqual(splitQuestion('20대 비율이 18.5%에 가장 가까운 곳'), ['20대 비율이 ', '18.5%에 가장 가까운 곳']);
+  assert.deepEqual(splitQuestion('경유 값이 1,850원에 가장 가까운 곳'), ['경유 값이 ', '1,850원에 가장 가까운 곳']);
+  assert.deepEqual(splitQuestion('남은 따릉이가 가장 적은 곳'), ['남은 따릉이가 ', '가장 적은 곳']);
+  assert.equal(splitQuestion('서울 주요 121곳 실시간 관측 중…'), null);
+});
+
+test('네 게임의 모든 질문에 룰 부분이 있다 — 문구를 바꾸면 룰 색이 빠지지 않게', () => {
+  const rules = WIN_CONDITIONS.map((winCondition) => ({ winCondition, targetValue: 18.5 }));
+  const questions = [
+    ...rules.map((r) => hotspotQuestion(/** @type {any} */ (r))),
+    ...rules.map((r) => bikeQuestion(/** @type {any} */ (r))),
+    ...METRICS.flatMap((m) => rules.map((r) => crowdQuestion(/** @type {any} */ ({ ...r, metric: m.id })))),
+    ...FUELS.flatMap((f) => rules.map((r) => gasQuestion(/** @type {any} */ ({ ...r, metric: f.id })))),
+  ];
+  for (const q of questions) assert.ok(splitQuestion(q), q);
+  assert.equal(questions.length, 3 + 3 + METRICS.length * 3 + FUELS.length * 3);
 });

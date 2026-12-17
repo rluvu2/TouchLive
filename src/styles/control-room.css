@@ -28,6 +28,12 @@
   --amber-glow-strong: rgba(245, 158, 11, 0.55);
   --scan-line: rgba(240, 246, 255, 0.95); /* 무한 리셋 완화 — 가장자리를 도는 스캔 라인 */
 
+  /* 룰 색 — 질문 앞 기호 · 룰 부분 · 질문 테두리. 테이블 건너편(거꾸로)에서도 색으로 룰이 읽히게 고정한다(QA 지침 1.2 · 2.1).
+     지도에는 쓰지 않으므로 플레이어 색과 섞이지 않는다 */
+  --rule-high: #FF8A3D; /* ▲ 가장 많은 · 높은 · 비싼 */
+  --rule-low: #4FB3FF; /* ▼ 가장 적은 · 낮은 · 싼 */
+  --rule-target: #C4A7FF; /* ◎ ~에 가장 가까운 */
+
   /* 플레이어 8색 — 시안 · 마젠타 · 라임 · 오렌지 · 바이올렛 · 골드 · 코랄 · 아쿠아
      라임↔LIVE 그린, 골드·오렌지↔앰버, 코랄↔꼴찌 레드, 시안↔아쿠아가 헷갈리지 않게 명도·색상을 벌렸다. */
   --player-1: #00E5FF;
@@ -1645,6 +1651,50 @@ body.play {
   font-size: 19px;
   font-weight: 900;
   line-height: 1.25;
+}
+
+/* 룰 방향 기호 ▲ ▼ ◎ — 질문 줄 높이를 넘지 않게(상단 바 높이로 지도 여백을 잰다) */
+.rule-chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -2px -4px -2px 0;
+  border-radius: 50%;
+  background: var(--rule-c);
+  box-shadow: 0 0 12px var(--rule-c);
+  color: var(--bg);
+  font: 900 14px/1 var(--font-sans);
+}
+
+.question-banner[data-win='highest'] {
+  --rule-c: var(--rule-high);
+}
+
+.question-banner[data-win='lowest'] {
+  --rule-c: var(--rule-low);
+}
+
+.question-banner[data-win='target_closest'] {
+  --rule-c: var(--rule-target);
+}
+
+/* ▼는 속이 빈 고리 — 거꾸로 보면 ▲와 헷갈리는 모양 대신 색 · 채움으로 가른다 */
+.question-banner[data-win='lowest'] .rule-chip {
+  background: transparent;
+  border: 3px solid var(--rule-c);
+  color: var(--rule-c);
+}
+
+.question-banner[data-win] {
+  border-color: var(--rule-c);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--rule-c) 22%, transparent);
+}
+
+.rule-key {
+  color: var(--rule-c);
+  font-style: normal;
 }
 
 .reroll-btn {

@@ -14,7 +14,7 @@ import { DATA_STALE_MS, RULES } from '../engine/rules.js';
 import { activeNodes, buildRound, drawSector, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
 import { rankPicks } from '../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker, lockTension } from '../engine/touchController.js';
-import { formatStamp, isStale, rankLabels } from '../renderers/format.js';
+import { formatStamp, isStale, rankLabels, splitQuestion } from '../renderers/format.js';
 import { TouchHud } from '../renderers/hud.js';
 import { LandscapeStage } from '../renderers/landscapeStage.js';
 import { ResultView } from '../renderers/resultView.js';
@@ -69,6 +69,8 @@ const LOCK_FLASH_MS = 800;
 const RESET_NOTICE_PROGRESS = 0.2; // 이만큼 찬 게이지를 끊은 합류 · 장소 변경만 알린다(0.5초 — 처음 손가락을 올리는 동안은 조용히)
 const RESET_NOTICE_MS = 1600; // 안내 줄에 이유를 보이는 시간
 const TENSION_BUZZ_MS = Object.freeze({ tense: 18, final: 32 }); // 락온 에스컬레이션 진동 — 락온 진동([70, 40, 140])보다 짧게
+/** 룰 방향 기호 — 거꾸로 앉은 사람에게는 색이 먼저 읽힌다(색은 control-room.css --rule-*, QA 지침 1.2 · 2.1) */
+const RULE_MARK = Object.freeze({ highest: '▲', lowest: '▼', target_closest: '◎' });
 const SNAP_HYSTERESIS_PX = 16;
 const PIN_HIT_PX = 30;
 const DECOYS = 10;
@@ -87,6 +89,7 @@ const TEMPLATE = `
   <header class="hud-top">
     <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
     <section class="question-banner">
+      <b class="rule-chip" aria-hidden="true" hidden></b>
       <p class="question-text"></p>
       <button class="reroll-btn" type="button" hidden>🔄 구역/룰 다시 뽑기</button>
     </section>
@@ -213,6 +216,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   const hudTop = $('.hud-top');
   const hudBottom = $('.hud-bottom');
   const questionText = $('.question-text');
+  const questionBanner = $('.question-banner');
+  const ruleChip = $('.rule-chip');
   /** @type {HTMLButtonElement} */
   const rerollBtn = $('.reroll-btn');
   /** @type {HTMLButtonElement} */
@@ -454,7 +459,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     hint.hidden = false; // 안내 자리를 먼저 되돌린다 — 하단 바 높이로 지도 여백을 잰다
     rerollBtn.hidden = true;
     lockFlash.hidden = true;
-    questionText.textContent = scanText;
+    showQuestion(scanText);
     tmSector.textContent = 'SECTOR: 서울 전역 스캔';
     setHint('구역과 룰을 뽑는 중…');
     renderer.showOverview();
@@ -487,7 +492,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     if (my !== gen) return;
     roulette.hide();
 
-    questionText.textContent = round.cartridge.question;
+    showQuestion(round.cartridge.question, rule.winCondition); // 줌하기 전에 — 상단 바 높이로 지도 여백을 잰다
     rerollBtn.hidden = rerollsLeft <= 0;
     setPhase('zoom');
     setHint('');
@@ -514,6 +519,28 @@ export async function mountMapPickGame(root, ctx, spec) {
       tracker.down(t.key, m.x, m.y);
     }
     startLoop();
+  }
+
+  /**
+   * 질문 — 룰이 있으면 앞에 방향 기호(▲ 가장 많은 · 높은 · 비싼 / ▼ 가장 적은 · 낮은 · 싼 / ◎ ~에 가장 가까운)를 달고
+   * 룰 부분과 질문 테두리를 같은 색으로 칠한다(QA 지침 1.2 · 2.1). 테이블 건너편에서 거꾸로 보면 ▲가 ▼로 보이므로
+   * 색이 룰마다 고정이고 ▼는 속이 빈 고리로 그린다. 기호는 룰 이름 배지가 아니다 — 말은 질문 하나뿐이다(해석 결정 #19).
+   * @param {string} text @param {RoundRule['winCondition']} [win]
+   */
+  function showQuestion(text, win) {
+    const parts = win ? splitQuestion(text) : null;
+    if (parts) {
+      const key = document.createElement('em');
+      key.className = 'rule-key';
+      key.textContent = parts[1];
+      questionText.replaceChildren(parts[0], key);
+    } else {
+      questionText.textContent = text;
+    }
+    ruleChip.hidden = !win;
+    ruleChip.textContent = win ? RULE_MARK[win] : '';
+    if (win) questionBanner.dataset.win = win;
+    else delete questionBanner.dataset.win;
   }
 
   /** 슬롯에서 스쳐 지나갈 가짜 구역 이름 @param {MapSector} sector */
