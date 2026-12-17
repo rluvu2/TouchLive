@@ -30,6 +30,7 @@ import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
 /** @typedef {import('../engine/types.js').RankedEntry} RankedEntry */
 /** @typedef {import('../engine/types.js').RoundRule} RoundRule */
 /** @typedef {import('../engine/types.js').SpotNode} SpotNode */
+/** @typedef {import('../engine/types.js').TrackerEvent} TrackerEvent */
 /** @typedef {import('../adapters/dataAdapter.js').DataAdapter} DataAdapter */
 /** @typedef {import('../renderers/hud.js').HudPlayer} HudPlayer */
 /** @typedef {import('../renderers/hud.js').HudResult} HudResult */
@@ -65,6 +66,8 @@ const GEO_ASSET = 'seoul_places.geo.json';
 const SCAN_TEXT = '서울 주요 121곳 실시간 관측 중…';
 const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시간
 const LOCK_FLASH_MS = 800;
+const RESET_NOTICE_PROGRESS = 0.2; // 이만큼 찬 게이지를 끊은 합류 · 장소 변경만 알린다(0.5초 — 처음 손가락을 올리는 동안은 조용히)
+const RESET_NOTICE_MS = 1600; // 안내 줄에 이유를 보이는 시간
 const SNAP_HYSTERESIS_PX = 16;
 const PIN_HIT_PX = 30;
 const DECOYS = 10;
@@ -290,6 +293,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   let lockedAt = 0;
   let lockResets = 0;
   let lastProgress = 0;
+  /** 게이지가 처음부터인 이유 — 안내 줄에 잠깐 보인다(QA 지침 1.2 · 2.2) */
+  let notice = { text: '', until: 0 };
 
   /** @param {Phase} p */
   function setPhase(p) {
@@ -493,6 +498,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     pickStartedAt = performance.now();
     lockResets = 0;
     lastProgress = 0;
+    notice = { text: '', until: 0 };
     track('level_start', { level_name: sector.sectorName, round_index: roundIndex, round_reason: roundReason, ...ruleParams(rule), place_count: members.length });
     // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
     for (const t of input.activeTouches()) {
@@ -513,6 +519,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     const step = () => {
       if (phase !== 'pick') return;
       const t = tracker.tick();
+      showChanges(tracker.takeEvents());
       if (t.progress < lastProgress) lockResets++; // 게이지가 0이 아닌 값에서 떨어졌다(손가락을 떼거나 더하거나 장소를 바꿈)
       lastProgress = t.progress;
       drawHud(t.progress, t.locked);
@@ -543,16 +550,47 @@ export async function mountMapPickGame(root, ctx, spec) {
     });
   }
 
+  /**
+   * 게이지가 처음부터인 이유를 그 자리에 보인다(QA 지침 1.2 · 2.2, 해석 결정 #28).
+   * 뗀 손가락은 늘 ✕ 잔상, 9번째 손가락은 늘 '8명까지'. 합류 · 장소 변경은 돌던 게이지(RESET_NOTICE_PROGRESS 이상)를 끊었을 때만
+   * ⚡ · ↔를 그린다 — 처음 손가락을 하나씩 올리는 동안은 조용하다. 게이지를 끊었으면 안내 줄에도 누가 왜 끊었는지 잠깐 적는다.
+   * @param {TrackerEvent[]} events
+   */
+  function showChanges(events) {
+    if (!events.length) return;
+    /** 게이지를 끊은 변화 — 종류별 슬롯 @type {Map<TrackerEvent['type'], number[]>} */
+    const cut = new Map();
+    let full = false;
+    for (const e of events) {
+      const interrupted = e.type !== 'full' && e.progress >= RESET_NOTICE_PROGRESS;
+      if (e.type === 'leave' || e.type === 'full' || interrupted) {
+        const c = renderer.mapToLocal(e.x, e.y);
+        hud.flash(e.type, c.x, c.y, e.slot);
+      }
+      if (e.type === 'full') full = true;
+      else if (interrupted) cut.set(e.type, [...(cut.get(e.type) ?? []), e.slot]);
+    }
+    /** @param {number[]} slots */
+    const who = (slots) => [...new Set(slots)].map((s) => `P${s + 1}`).join(' · ');
+    let text = '';
+    if (cut.has('leave')) text = `✕ ${who(cut.get('leave') ?? [])} 이탈 · 게이지 처음부터`;
+    else if (cut.has('join')) text = `⚡ ${who(cut.get('join') ?? [])} 합류 · 게이지 처음부터`;
+    else if (cut.has('switch')) text = `↔ ${who(cut.get('switch') ?? [])} 장소 변경 · 게이지 처음부터`;
+    else if (full) text = `✋ ${RULES.MAX_PLAYERS}명까지예요 · 더 올린 손가락은 빠져요`;
+    if (text) notice = { text, until: performance.now() + RESET_NOTICE_MS };
+  }
+
   /** @param {number} progress @param {boolean} locked */
   function drawHud(progress, locked) {
     const players = tracker.players();
     renderer.setOccupancy(new Map(players.map((p) => [p.targetId, p.slot])));
     hud.render(toHud(players), progress, locked, hudArea());
-    // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터.
+    // Chwazi식 안내: 모두가 손가락을 올린 채 버텨야 진행된다. 한 명이라도 떼거나 더 올리면 게이지가 처음부터 — 그 이유를 잠깐 먼저 보인다.
     const n = players.length;
-    if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
+    if (locked) setHint(`${n}명 LOCKED`);
+    else if (performance.now() < notice.until) setHint(notice.text);
+    else if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
     else if (n < RULES.MIN_PLAYERS) setHint(`${n}명 인식 · 한 명 더 올려야 시작돼요`);
-    else if (locked) setHint(`${n}명 LOCKED`);
     else setHint(`${n}명 인식 · 손을 떼지 마세요 · LOCKING ${Math.round(progress * 100)}%`);
   }
 

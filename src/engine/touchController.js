@@ -10,6 +10,7 @@ import { RULES } from './rules.js';
 /** @typedef {import('./types.js').SnapTarget} SnapTarget */
 /** @typedef {import('./types.js').PlayerPointer} PlayerPointer */
 /** @typedef {import('./types.js').Pick} Pick */
+/** @typedef {import('./types.js').TrackerEvent} TrackerEvent */
 /** @typedef {{ progress: number, locked: boolean, justLocked: boolean }} TickState */
 
 /**
@@ -29,10 +30,22 @@ export function createSelectionTracker(opts = {}) {
   const pointers = new Map();
   let stableSince = now();
   let locked = false;
+  /** 화면에 알릴 변화 — takeEvents()로 가져간다 @type {TrackerEvent[]} */
+  let events = [];
+  /** 자리가 없어 빠진 손가락(9번째부터) — 같은 손가락을 두 번 알리지 않는다 */
+  const rejected = new Set();
 
   /** 손가락 추가·이탈·장소 변경 → 락온 게이지 리셋 */
   const changed = () => {
     stableSince = now();
+  };
+
+  /** 지금 락온 진행률 — tick()과 같은 계산 */
+  const progressNow = () => (pointers.size < minPlayers ? 0 : Math.min(1, (now() - stableSince) / lockMs));
+
+  /** @param {TrackerEvent['type']} type @param {string} key @param {number} slot @param {number} x @param {number} y */
+  const emit = (type, key, slot, x, y) => {
+    events.push({ type, key, slot, x, y, progress: progressNow() });
   };
 
   /** @param {string} id */
@@ -68,7 +81,7 @@ export function createSelectionTracker(opts = {}) {
   }
 
   /**
-   * 새 포인터. 9번째부터, 또는 빈 장소가 없으면 무시한다.
+   * 새 포인터. 9번째부터, 또는 빈 장소가 없으면 무시한다(9번째부터는 'full'로 한 번 알린다).
    * @param {string} key @param {number} x @param {number} y @param {{ pinned?: boolean }} [o]
    * @returns {PlayerPointer | null}
    */
@@ -80,11 +93,19 @@ export function createSelectionTracker(opts = {}) {
       return existing;
     }
     const slot = freeSlot();
-    if (slot < 0) return null;
+    if (slot < 0) {
+      if (!rejected.has(key)) {
+        rejected.add(key);
+        emit('full', key, -1, x, y);
+      }
+      return null;
+    }
     const near = nearestFree(x, y, null);
     if (!near) return null;
+    rejected.delete(key);
     /** @type {PlayerPointer} */
     const p = { key, slot, x, y, targetId: near.target.id, pinned: o.pinned ?? false };
+    emit('join', key, slot, x, y);
     pointers.set(key, p);
     changed();
     return p;
@@ -104,6 +125,7 @@ export function createSelectionTracker(opts = {}) {
     const cur = targets.find((t) => t.id === p.targetId);
     const dCur = cur ? Math.hypot(cur.x - x, cur.y - y) : Infinity;
     if (near.d + hysteresis < dCur) {
+      emit('switch', key, p.slot, x, y);
       p.targetId = near.target.id;
       changed();
     }
@@ -111,8 +133,13 @@ export function createSelectionTracker(opts = {}) {
 
   /** 손가락을 떼면 그 사람은 빠진다(Chwazi식). @param {string} key */
   function up(key) {
+    rejected.delete(key);
     if (locked) return;
-    if (pointers.delete(key)) changed();
+    const p = pointers.get(key);
+    if (!p) return;
+    emit('leave', key, p.slot, p.x, p.y);
+    pointers.delete(key);
+    changed();
   }
 
   return {
@@ -160,6 +187,16 @@ export function createSelectionTracker(opts = {}) {
       return [...pointers.values()].sort((a, b) => a.slot - b.slot).map((p) => ({ slot: p.slot, nodeId: p.targetId }));
     },
 
+    /**
+     * 지난번 이후의 변화(합류 · 이탈 · 장소 변경 · 자리 없음)를 가져가고 비운다. 화면 크기가 바뀌어 다시 맞춘 것은 넣지 않는다.
+     * @returns {TrackerEvent[]}
+     */
+    takeEvents() {
+      const out = events;
+      events = [];
+      return out;
+    },
+
     /** @param {string} key */
     has: (key) => pointers.has(key),
     count: () => pointers.size,
@@ -167,6 +204,8 @@ export function createSelectionTracker(opts = {}) {
 
     reset() {
       pointers.clear();
+      rejected.clear();
+      events = [];
       locked = false;
       changed();
     },

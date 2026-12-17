@@ -1288,6 +1288,99 @@ body.play {
   box-shadow: 0 0 8px var(--c);
 }
 
+/* 게이지가 끊긴 이유 — ✕ 뗀 손가락(마지막 자리) · ⚡ 합류 · ↔ 장소 변경 · ✋ 9번째 손가락(8명까지). 저절로 사라진다(QA 지침 1.2 · 2.2) */
+.hud-flash {
+  position: absolute;
+  z-index: 2; /* 잠깐이라 말풍선 위에 */
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --c: var(--text-dim);
+  color: var(--c);
+  animation: flash-out var(--dur, 1s) ease-out forwards;
+}
+
+.hud-flash-ring {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 3px solid var(--c);
+  box-shadow: 0 0 12px var(--c);
+}
+
+.hud-flash-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  font: 900 30px/1 var(--font-sans);
+  text-shadow: 0 0 6px #000, 0 0 12px var(--c);
+}
+
+.hud-flash-label {
+  position: absolute;
+  left: 0;
+  top: 36px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--c);
+  background: rgba(7, 10, 18, 0.94);
+  color: var(--text);
+  font: 900 15px var(--font-mono);
+  white-space: nowrap;
+}
+
+.hud-flash.is-leave .hud-flash-ring {
+  border-style: dashed;
+  animation: flash-shrink var(--dur, 1s) ease-in forwards;
+}
+
+.hud-flash.is-join .hud-flash-ring,
+.hud-flash.is-switch .hud-flash-ring {
+  animation: flash-grow var(--dur, 1s) ease-out forwards;
+}
+
+.hud-flash.is-full .hud-flash-ring {
+  border-style: dotted;
+  box-shadow: none;
+}
+
+@keyframes flash-out {
+  0%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flash-grow {
+  from {
+    transform: scale(0.5);
+  }
+
+  to {
+    transform: scale(1.9);
+  }
+}
+
+@keyframes flash-shrink {
+  from {
+    transform: scale(1.25);
+  }
+
+  to {
+    transform: scale(0.55);
+  }
+}
+
 /* 손가락이 많으면 조준선을 줄인다 */
 .hud-layer.is-crowded .reticle-scale {
   transform: scale(calc((1.18 - 0.45 * var(--p)) * 0.72));
@@ -2182,5 +2275,11 @@ body.play {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+
+  /* 게이지가 끊긴 이유는 움직이지 않고 그대로 보였다가 사라진다(hud.js가 시간이 되면 뺀다) */
+  .hud-flash,
+  .hud-flash-ring {
+    animation: none !important;
   }
 }

@@ -129,3 +129,72 @@ test('대상이 사라지면 가까운 빈 장소로 옮긴다', () => {
   tracker.setTargets(targets.filter((t) => t.id !== 'A'));
   assert.equal(tracker.players()[0].targetId, 'B');
 });
+
+test('게이지가 끊긴 이유를 알린다: 합류 · 이탈 · 장소 변경 — 끊기 직전 진행률과 함께(QA 지침 1.2)', () => {
+  const { tracker, clock } = setup();
+  tracker.down('t:1', 0, 0);
+  tracker.down('t:2', 100, 0);
+  assert.deepEqual(
+    tracker.takeEvents().map((e) => [e.type, e.key, e.slot, e.progress]),
+    [
+      ['join', 't:1', 0, 0],
+      ['join', 't:2', 1, 0],
+    ],
+  );
+  assert.deepEqual(tracker.takeEvents(), [], '가져가면 비운다');
+  clock.advance(1250);
+  tracker.move('t:2', 102, 3); // 같은 장소 안 — 알릴 것 없음
+  tracker.move('t:2', 100, 98); // B → D로 갈아탐
+  clock.advance(500);
+  tracker.down('t:3', 0, 100);
+  clock.advance(1000);
+  tracker.up('t:1');
+  const ev = tracker.takeEvents();
+  assert.deepEqual(
+    ev.map((e) => [e.type, e.key, e.slot]),
+    [
+      ['switch', 't:2', 1],
+      ['join', 't:3', 2],
+      ['leave', 't:1', 0],
+    ],
+  );
+  assert.deepEqual(ev.map((e) => e.progress), [0.5, 0.2, 0.4]);
+  assert.deepEqual([ev[2].x, ev[2].y], [0, 0], '뗀 손가락은 마지막 자리');
+});
+
+test('9번째 손가락은 한 번만 알리고, 자리가 나면 합류한다', () => {
+  const { tracker } = setup();
+  for (let i = 0; i < 8; i++) tracker.down(`t:${i}`, i * 50, 0);
+  tracker.takeEvents();
+  assert.equal(tracker.down('t:8', 400, 0), null);
+  assert.equal(tracker.down('t:8', 401, 0), null); // 움직일 때마다 다시 시도한다(mapPickGame move)
+  assert.deepEqual(
+    tracker.takeEvents().map((e) => [e.type, e.key, e.slot]),
+    [['full', 't:8', -1]],
+  );
+  tracker.up('t:3');
+  assert.ok(tracker.down('t:8', 401, 0));
+  assert.deepEqual(
+    tracker.takeEvents().map((e) => [e.type, e.key, e.slot]),
+    [
+      ['leave', 't:3', 3],
+      ['join', 't:8', 3],
+    ],
+  );
+});
+
+test('락온 뒤와 reset 뒤에는 알릴 것이 없다', () => {
+  const { tracker, clock } = setup();
+  tracker.down('t:1', 0, 0);
+  tracker.down('t:2', 100, 0);
+  clock.advance(2500);
+  assert.equal(tracker.tick().locked, true);
+  tracker.takeEvents();
+  tracker.up('t:1');
+  tracker.down('t:9', 300, 0);
+  assert.deepEqual(tracker.takeEvents(), []);
+  tracker.reset();
+  tracker.down('t:1', 0, 0);
+  tracker.reset();
+  assert.deepEqual(tracker.takeEvents(), []);
+});

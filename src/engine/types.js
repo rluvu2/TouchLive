@@ -165,6 +165,18 @@
  */
 
 /**
+ * 선택 추적기가 알리는 변화 — 락온 게이지가 왜 처음부터인지 화면에 보이게 한다(QA 지침 1.2 · 2.2, 해석 결정 #28).
+ * join 손가락 합류 · leave 손가락 뗌 · switch 다른 장소로 갈아탐 · full 8명이 차서 이 손가락은 빠짐(같은 손가락은 한 번만).
+ * @typedef {Object} TrackerEvent
+ * @property {'join' | 'leave' | 'switch' | 'full'} type
+ * @property {string} key
+ * @property {number} slot               full이면 -1
+ * @property {number} x                  지도 좌표 — leave는 마지막 위치
+ * @property {number} y
+ * @property {number} progress           바뀌기 직전의 락온 진행률 0~1(full은 그대로 이어지는 진행률)
+ */
+
+/**
  * @typedef {Object} Pick
  * @property {number} slot
  * @property {string} nodeId

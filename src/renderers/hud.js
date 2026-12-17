@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 터치 HUD — 회전하는 십자 조준선 + 레이더 파동 + 락온 게이지 + 말풍선(명세 §3, §5.4).
+ * 터치 HUD — 회전하는 십자 조준선 + 레이더 파동 + 락온 게이지 + 말풍선(명세 §3, §5.4) + 게이지가 끊긴 이유 잔상(QA 지침 1.2).
  * 결과 발표 때는 손가락 자리의 말풍선이 그대로 값(LED 카운트업)과 순위로 바뀐다(해석 결정 #25).
  * 엔진이 낸 상태를 그리기만 한다(해석 결정 #7). 좌표는 모두 무대 좌표(px)다.
  */
@@ -11,6 +11,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const BUBBLE_MARGIN_PX = 8;
 const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
 const COUNT_UP_MS = 1300; // 결과 값이 0부터 올라가는 시간(LED 카운트업, 명세 §5.6)
+/** 게이지가 처음부터인 이유를 그 자리에 남기는 시간(QA 지침 1.2 · 2.2) */
+const FLASH_MS = Object.freeze({ leave: 1000, join: 800, switch: 700, full: 1400 });
+const FLASH_MARK = Object.freeze({ leave: '✕', join: '⚡', switch: '↔', full: '✋' });
 
 /** @param {number} t */
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
@@ -111,6 +114,29 @@ export class TouchHud {
     this.countRaf = 0;
     /** 카운트업이 끝나기를 기다리는 쪽 — clear()로 멈춰도 풀어 준다 @type {(() => void) | null} */
     this.countDone = null;
+    /** 떠 있는 변화 잔상 @type {Set<HTMLElement>} */
+    this.flashes = new Set();
+  }
+
+  /**
+   * 락온 게이지가 처음부터인 이유를 그 자리에 잠깐 남긴다 — ✕ 뗀 손가락(마지막 자리) · ⚡ 합류 · ↔ 장소 변경 · ✋ 9번째 손가락(8명까지).
+   * 무엇을 그릴지는 게임이 정한다(해석 결정 #7). 저절로 사라진다.
+   * @param {'leave' | 'join' | 'switch' | 'full'} kind @param {number} x @param {number} y 무대 좌표 @param {number} slot 0~7, 9번째 손가락은 -1(회색)
+   */
+  flash(kind, x, y, slot) {
+    const el = document.createElement('div');
+    el.className = `hud-flash is-${kind}`;
+    if (slot >= 0) el.style.setProperty('--c', `var(--player-${slot + 1})`);
+    el.style.setProperty('--dur', `${FLASH_MS[kind]}ms`);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    const label = kind === 'full' ? `${RULES.MAX_PLAYERS}명까지` : `P${slot + 1} ${{ leave: '이탈', join: '합류', switch: '변경' }[kind]}`;
+    el.innerHTML = `<span class="hud-flash-ring"></span><b class="hud-flash-mark">${FLASH_MARK[kind]}</b><span class="hud-flash-label">${label}</span>`;
+    this.layer.append(el);
+    this.flashes.add(el);
+    setTimeout(() => {
+      el.remove();
+      this.flashes.delete(el);
+    }, FLASH_MS[kind]);
   }
 
   /** @param {HudPlayer} p @returns {HudItem} */
@@ -297,6 +323,8 @@ export class TouchHud {
     this.stopCount();
     this.count = 0;
     for (const [key, it] of this.items) this.drop(key, it);
+    for (const el of this.flashes) el.remove();
+    this.flashes.clear();
     this.layer.classList.remove('is-result', 'show-ranks');
   }
 }
