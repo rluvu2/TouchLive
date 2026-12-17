@@ -2,17 +2,20 @@
 /**
  * 허브(index.html) — 라이브 티커와 준비 중 카드, 하단 광고 자리 한 곳.
  * 티커는 장소별 수치를 보이지 않는다(미결 #2 기본안: 갱신 시각과 등급별 장소 수만 — MAX/MIN 정답 힌트 방지).
- * 기름값(gas-sniper)도 가격 없이 반영 시각과 주유소 수만 보인다.
+ * 기름값(gas-sniper) · 따릉이(bike-stock)도 값 없이 기준 시각과 주유소 · 대여소 수만 보인다.
+ * 묵은 데이터는 LIVE 대신 '지연'(앰버)이다 — 실시간인 척하지 않는다(QA 지침 2.4, 해석 결정 #28).
  * 측정(해석 결정 #26): 카드 선택 · 스크롤 깊이 · 섹션 노출 · 데이터 상태 · 광고 자리. 리스너는 passive이고 화면을 바꾸지 않는다.
  */
 import { mountAdSlot } from '../ads/adsense.js';
 import { createDataAdapter } from '../adapters/dataAdapter.js';
 import { initAnalytics, track } from '../analytics/analytics.js';
 import { ADSENSE_HUB_SLOT } from '../config.js';
-import { formatCount, formatStamp } from '../renderers/format.js';
+import { DATA_STALE_MS } from '../engine/rules.js';
+import { formatCount, formatStamp, isStale } from '../renderers/format.js';
 
 /** @typedef {import('../engine/types.js').DataMeta} DataMeta */
 /** @typedef {import('../engine/types.js').GasMeta} GasMeta */
+/** @typedef {import('../engine/types.js').BikeMeta} BikeMeta */
 
 const TOAST_MS = 2400;
 const SCROLL_MARKS = [25, 50, 75]; // 90%는 GA4 향상된 측정이 보낸다
@@ -36,24 +39,30 @@ async function initTicker() {
   /** @type {Promise<GasMeta | null>} 기름값 메타는 없어도 된다(첫 수집 전) */
   const gasMeta = adapter.loadData('gas_meta').catch(() => null);
   void gasMeta.then((gas) => trackDataStatus('gas_meta', gas));
+  /** @type {Promise<BikeMeta | null>} 따릉이 메타도 없어도 된다 — 보이기만 하고 측정은 카탈로그대로 meta · gas_meta만 */
+  const bikeMeta = adapter.loadData('bike_meta').catch(() => null);
   /** @type {DataMeta | null} */
   const meta = await adapter.loadData('meta').catch(() => null);
   trackDataStatus('meta', meta);
   try {
     if (!meta) throw new Error('meta.json 없음');
     const sample = meta.source === 'sample';
-    status.dataset.state = sample ? 'sample' : 'live';
-    label.textContent = sample ? 'SAMPLE' : 'LIVE';
+    const stale = !sample && isStale(meta.updatedAt, DATA_STALE_MS.places);
+    status.dataset.state = sample ? 'sample' : stale ? 'stale' : 'live';
+    label.textContent = sample ? 'SAMPLE' : stale ? '지연' : 'LIVE';
     const lv = meta.levelCounts ?? {};
     const parts = [
-      `${formatStamp(meta.updatedAt)} 갱신`,
-      `서울 주요 ${meta.placeCount}곳 실시간 관측`,
+      stale ? `⚠ 갱신 지연 — 마지막 갱신 ${formatStamp(meta.updatedAt)}` : `${formatStamp(meta.updatedAt)} 갱신`,
+      `서울 주요 ${meta.placeCount}곳 ${stale ? '' : '실시간 '}관측`,
       `붐빔 ${lv['붐빔'] ?? 0} · 약간 붐빔 ${lv['약간 붐빔'] ?? 0} · 보통 ${lv['보통'] ?? 0} · 여유 ${lv['여유'] ?? 0}곳`,
     ];
     if (sample) parts.unshift('샘플 데이터(실제 값 아님)');
-    const gas = await gasMeta;
+    const [gas, bike] = await Promise.all([gasMeta, bikeMeta]);
     if (gas?.updatedAt && Number.isFinite(gas.stationCount)) {
-      parts.push(`기름값 ${formatStamp(gas.updatedAt)} 반영 · 서울 주유소 ${formatCount(gas.stationCount)}곳${gas.source === 'sample' ? '(샘플)' : ''}`);
+      parts.push(`기름값 ${formatStamp(gas.updatedAt)} 반영${tag(gas, DATA_STALE_MS.gas)} · 서울 주유소 ${formatCount(gas.stationCount)}곳`);
+    }
+    if (bike?.updatedAt && Number.isFinite(bike.stationCount)) {
+      parts.push(`따릉이 ${formatStamp(bike.updatedAt)} 기준${tag(bike, DATA_STALE_MS.bike)} · 대여소 ${formatCount(bike.stationCount)}곳`);
     }
     setTicker(parts.join('   ◆   '), true);
   } catch {
@@ -61,6 +70,15 @@ async function initTicker() {
     label.textContent = 'STANDBY';
     setTicker('데이터 수신 대기 중 — 아직 수집된 실시간 데이터가 없습니다', false);
   }
+}
+
+/**
+ * 기름값 · 따릉이 꼬리표 — 샘플이면 '(샘플)', 묵었으면 '(지연)', 아니면 없음.
+ * @param {{ updatedAt: string, source: string }} m @param {number} staleMs
+ */
+function tag(m, staleMs) {
+  if (m.source === 'sample') return '(샘플)';
+  return isStale(m.updatedAt, staleMs) ? '(지연)' : '';
 }
 
 /**

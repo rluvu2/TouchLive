@@ -8,7 +8,7 @@
  * - 데이터: bike_live.json(서울시 공공자전거 실시간 대여정보 — 배포 실행마다 수집, scripts/fetch_bike_data.mjs).
  */
 import { drawRule, drawTargetWithin } from '../../engine/rouletteEngine.js';
-import { RULES } from '../../engine/rules.js';
+import { DATA_STALE_MS, RULES } from '../../engine/rules.js';
 import { formatCount } from '../../renderers/format.js';
 import { cycle, mountMapPickGame } from '../mapPickGame.js';
 
@@ -63,7 +63,7 @@ export const BIKE_STOCK = Object.freeze({
   dataset: 'bike_live',
   metaDataset: 'bike_meta',
   scanText: '서울 따릉이 대여소 관측 중…',
-  staleMs: 3600_000, // 배포 실행(5분 구간)마다 받는다 — 한 시간 넘게 묵으면 앰버
+  staleMs: DATA_STALE_MS.bike, // 배포 실행(5분 구간)마다 받는다 — 한 시간 넘게 묵으면 '지연'
   zoneName,
   places: (/** @type {CartridgeData} */ data) => data.nodes,
   drawRule: drawBikeRule,

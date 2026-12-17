@@ -23,5 +23,18 @@ export const RULES = Object.freeze({
   BIKE_TARGET_STEP: 1,
 });
 
+/**
+ * 이보다 오래된 데이터는 실시간인 척하지 않는다 — LIVE 대신 '지연'(앰버)으로 보인다(해석 결정 #28, QA 지침 2.4).
+ * 데이터마다 갱신 주기가 달라 기준이 다르다. 게임(MapPickSpec.staleMs)과 허브 티커가 같이 쓴다.
+ */
+export const DATA_STALE_MS = Object.freeze({
+  /** 실시간 인구 — 5분마다 받지만 원천이 30분 남짓 늦다(CLAUDE.md 9장) */
+  places: 3 * 3600_000,
+  /** 기름값 — 오피넷 반영 간격이 밤에는 7시간(19시 → 02시)이다 */
+  gas: 8 * 3600_000,
+  /** 따릉이 — 배포 실행(5분 구간)마다 받는다 */
+  bike: 3600_000,
+});
+
 /** 승리 조건 — 명세의 MAX · MIN · BLACKJACK. 화면 문구는 카트리지가 정한다(해석 결정 #19). @type {ReadonlyArray<import('./types.js').WinConditionType>} */
 export const WIN_CONDITIONS = Object.freeze(['highest', 'lowest', 'target_closest']);

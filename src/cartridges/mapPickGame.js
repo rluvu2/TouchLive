@@ -10,11 +10,11 @@
  * docs/ANALYTICS.md 카탈로그 그대로다.
  */
 import { HUB_URL } from '../config.js';
-import { RULES } from '../engine/rules.js';
+import { DATA_STALE_MS, RULES } from '../engine/rules.js';
 import { activeNodes, buildRound, drawSector, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
 import { rankPicks } from '../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker } from '../engine/touchController.js';
-import { formatStamp, rankLabels } from '../renderers/format.js';
+import { formatStamp, isStale, rankLabels } from '../renderers/format.js';
 import { TouchHud } from '../renderers/hud.js';
 import { LandscapeStage } from '../renderers/landscapeStage.js';
 import { ResultView } from '../renderers/resultView.js';
@@ -47,7 +47,7 @@ import { SvgMapCropRenderer } from '../renderers/svgMapCropRenderer.js';
  * @property {string} [dataset]                             실시간 데이터 이름(기본 places_live) — public/data/<이름>.json
  * @property {string} [metaDataset]                         SAMPLE 표시에 쓰는 메타(기본 meta)
  * @property {string} [scanText]                            전체 지도에서 룰렛을 뽑는 동안의 질문 자리 문구(기본 "서울 주요 121곳 실시간 관측 중…")
- * @property {number} [staleMs]                             이보다 오래된 데이터는 갱신 시각을 앰버로(기본 3시간)
+ * @property {number} [staleMs]                             이보다 오래된 데이터는 LIVE 대신 '지연'(앰버)으로(기본 DATA_STALE_MS.places — 3시간)
  * @property {(center: SpotNode) => string} [zoneName]      구역 이름 — 중심 장소로 짓는다(기본 "<이름> 일대")
  * @property {(data: CartridgeData) => SpotNode[]} [places] 고를 수 있는 장소(기본: data.nodes). 빠진 장소는 지도에 영역만 보인다
  * @property {(members: SpotNode[], random: () => number) => RoundRule} drawRule  구역 멤버를 보고 이번 판 룰을 뽑는다
@@ -67,7 +67,6 @@ const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시�
 const LOCK_FLASH_MS = 800;
 const SNAP_HYSTERESIS_PX = 16;
 const PIN_HIT_PX = 30;
-const STALE_MS = 3 * 3600_000; // 이보다 오래된 데이터는 시각을 앰버로(게임이 staleMs로 바꿀 수 있다)
 const DECOYS = 10;
 const REEL_SPINS = 12; // 릴에서 스쳐 지나가는 이름 수
 
@@ -130,7 +129,7 @@ export async function mountMapPickGame(root, ctx, spec) {
   /** @type {TrackFn} */
   const track = ctx.track ?? (() => {});
   const score = spec.score ?? ((/** @type {SpotNode[]} */ list) => list);
-  const scanText = spec.scanText ?? SCAN_TEXT;
+  let scanText = spec.scanText ?? SCAN_TEXT;
   const zoneName = spec.zoneName ?? defaultZoneName;
   const dataset = spec.dataset ?? DATASET;
   root.innerHTML = TEMPLATE;
@@ -191,7 +190,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     return;
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const stale = Date.now() - Date.parse(data.updatedAt) > (spec.staleMs ?? STALE_MS);
+  const stale = isStale(data.updatedAt, spec.staleMs ?? DATA_STALE_MS.places);
   track('game_ready', {
     data_source: dataSource,
     data_age_min: dataAge,
@@ -221,10 +220,14 @@ export async function mountMapPickGame(root, ctx, spec) {
   const tmTime = $('.tm-time');
   const tmSector = $('.tm-sector');
 
+  // 데이터 신뢰 표시(QA 지침 2.4) — 샘플은 SAMPLE, 묵은 데이터는 LIVE 대신 '지연'(앰버). 실시간인 척하지 않는다.
+  const delayed = stale && !sample;
   game.classList.toggle('is-sample', sample);
-  tmLive.textContent = sample ? 'SAMPLE' : 'LIVE';
-  tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
   game.classList.toggle('is-stale', stale);
+  tmLive.textContent = sample ? 'SAMPLE' : delayed ? '지연' : 'LIVE';
+  tmTime.textContent = `${formatStamp(data.updatedAt)} 갱신`;
+  if (delayed) scanText = `⚠ 갱신이 늦어요 — ${formatStamp(data.updatedAt)} 기준 데이터`;
+  $('.question-text').textContent = scanText;
 
   /**
    * HUD가 가리는 여백(무대 좌표) — 지도는 이 안쪽에 맞춘다. 돌아간 무대에서도 맞도록 offset 값을 쓴다.
@@ -674,6 +677,7 @@ export async function mountMapPickGame(root, ctx, spec) {
       ranked,
       winCondition: rule.winCondition,
       sample,
+      stale: delayed,
       updatedAt: data.updatedAt,
       copy: { ...copy, details: (node) => [...copy.details(node), timeNote(node)] },
     });

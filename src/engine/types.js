@@ -104,6 +104,15 @@
  */
 
 /**
+ * public/data/bike_meta.json — 허브 티커용(bike-stock). 응답에 기준 시각이 없어 updatedAt도 받은 시각이다(해석 결정 #27).
+ * @typedef {Object} BikeMeta
+ * @property {string} updatedAt          받은 시각(ISO 8601, +09:00, 분 단위)
+ * @property {'live' | 'sample'} source
+ * @property {number} stationCount       서울 따릉이 대여소 수
+ * @property {string} [collectedAt]      받은 시각
+ */
+
+/**
  * public/assets/seoul_places.geo.json의 장소 하나.
  * @typedef {Object} PlaceGeo
  * @property {string} id

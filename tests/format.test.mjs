@@ -1,7 +1,8 @@
 // 값 표시 형식 — 비율(%)은 소수 한 자리, 차이는 %p. 인구(명)는 정수에 천 단위 쉼표.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDiff, formatMetric, formatValue, rankLabels } from '../src/renderers/format.js';
+import { DATA_STALE_MS } from '../src/engine/rules.js';
+import { formatDiff, formatMetric, formatValue, isStale, rankLabels } from '../src/renderers/format.js';
 
 test('비율은 소수 한 자리, 인구는 정수', () => {
   assert.equal(formatValue(22.4, '%'), '22.4%');
@@ -28,4 +29,14 @@ test('순위 이름: 1위 면제 · 꼴찌 당첨 · 같은 순위는 공동', (
   assert.deepEqual(tiedLast.get(2), { rank: '공동 꼴찌', note: '당첨' });
   const allTied = rankLabels([e(0, 1, true, false), e(1, 1, true, false)]);
   assert.deepEqual(allTied.get(1), { rank: '공동 1위', note: '면제' });
+});
+
+test('묵은 데이터: 기준 시각이 기준보다 오래됐거나 없으면 지연(QA 지침 2.4)', () => {
+  const now = Date.parse('2026-12-18T12:00:00+09:00');
+  assert.equal(isStale('2026-12-18T09:30:00+09:00', DATA_STALE_MS.places, now), false); // 2시간 반
+  assert.equal(isStale('2026-12-18T08:59:00+09:00', DATA_STALE_MS.places, now), true); // 3시간 넘음
+  assert.equal(isStale('2026-12-18T04:30:00+09:00', DATA_STALE_MS.gas, now), false); // 밤사이 7시간 반은 기름값에선 정상
+  assert.equal(isStale('2026-12-18T10:30:00+09:00', DATA_STALE_MS.bike, now), true); // 따릉이는 한 시간
+  assert.equal(isStale(undefined, DATA_STALE_MS.places, now), true);
+  assert.equal(isStale('어제', DATA_STALE_MS.places, now), true);
 });

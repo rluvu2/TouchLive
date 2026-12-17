@@ -93,8 +93,8 @@ export class ResultView {
 
   /**
    * 순위표를 연다. 값은 손가락 자리에서 이미 올라갔으므로 최종 값으로 바로 보인다.
-   * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, sample: boolean, updatedAt?: string, copy: ResultCopy }} o
-   *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보인다
+   * @param {{ ranked: RankedEntry[], winCondition: WinConditionType, sample: boolean, stale?: boolean, updatedAt?: string, copy: ResultCopy }} o
+   *   updatedAt: 데이터 전체 기준 시각 — 머리에 한 번 보인다. stale: 묵은 데이터 — 시각 옆에 '지연'(QA 지침 2.4)
    */
   show(o) {
     clearTimeout(this.timer);
@@ -139,7 +139,7 @@ export class ResultView {
       <section class="result-panel" aria-label="순위표">
         <header class="result-head">
           <div class="result-top">
-            <p class="result-kicker">RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</p>
+            <p class="result-kicker${o.stale ? ' is-stale' : ''}"><span>RESULT${o.updatedAt ? ` · ${esc(formatStamp(o.updatedAt))} 기준` : ''}</span>${o.stale ? '<b class="result-stale">⚠ 지연</b>' : ''}</p>
             <button class="result-close" type="button" data-act="close" aria-label="순위표 닫기">✕</button>
           </div>
           <h2 class="result-title">${esc(hasLoser ? o.copy.title : '전원 동률! 이번 판은 당첨자가 없습니다')}</h2>

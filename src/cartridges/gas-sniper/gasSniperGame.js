@@ -8,7 +8,7 @@
  * - 데이터: gas_live.json(오피넷 — 하루 다섯 번 반영 시각마다 수집, scripts/fetch_gas_data.mjs).
  */
 import { drawOne, drawRule, drawTargetWithin } from '../../engine/rouletteEngine.js';
-import { RULES } from '../../engine/rules.js';
+import { DATA_STALE_MS, RULES } from '../../engine/rules.js';
 import { formatCount } from '../../renderers/format.js';
 import { cycle, mountMapPickGame } from '../mapPickGame.js';
 
@@ -117,7 +117,7 @@ export const GAS_SNIPER = Object.freeze({
   dataset: 'gas_live',
   metaDataset: 'gas_meta',
   scanText: '서울 주유소 기름값 관측 중…',
-  staleMs: 8 * 3600_000, // 오피넷 반영 간격이 밤에는 7시간(19시 → 02시)이다
+  staleMs: DATA_STALE_MS.gas, // 오피넷 반영 간격이 밤에는 7시간(19시 → 02시)이다
   zoneName,
   places: (/** @type {CartridgeData} */ data) => gasPlaces(data.nodes),
   drawRule: drawGasRule,
