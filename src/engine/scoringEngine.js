@@ -65,3 +65,18 @@ export function rankPicks({ winCondition, targetValue, picks, nodes }) {
     isLast: lastRank > 1 && ranks[i] === lastRank,
   }));
 }
+
+/**
+ * 포토 피니시 후보 — 발표 때 마지막에 천천히 결착시킬 슬롯(QA 지침 1.1 · 2.2, 해석 결정 #28). 나머지는 안전권이라 먼저 확정한다.
+ * 꼴찌가 한 명이면 꼴찌와 바로 위 순위(그 순위가 공동이면 모두), 공동 꼴찌면 공동 꼴찌끼리, 전원 동률이면 모두.
+ * 판정과는 상관없다 — 보여 주는 순서만 정한다.
+ * @param {RankedEntry[]} ranked @returns {Set<number>}
+ */
+export function photoFinishSlots(ranked) {
+  if (!ranked.length) return new Set();
+  const last = Math.max(...ranked.map((e) => e.rank));
+  const losers = ranked.filter((e) => e.rank === last);
+  if (losers.length > 1) return new Set(losers.map((e) => e.slot));
+  const above = Math.max(-Infinity, ...ranked.filter((e) => e.rank < last).map((e) => e.rank));
+  return new Set(ranked.filter((e) => e.rank === last || e.rank === above).map((e) => e.slot));
+}

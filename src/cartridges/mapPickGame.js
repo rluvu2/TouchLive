@@ -12,7 +12,7 @@
 import { HUB_URL } from '../config.js';
 import { DATA_STALE_MS, RULES } from '../engine/rules.js';
 import { activeNodes, buildRound, drawSector, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
-import { rankPicks } from '../engine/scoringEngine.js';
+import { photoFinishSlots, rankPicks } from '../engine/scoringEngine.js';
 import { attachPointerInput, createSelectionTracker, lockTension } from '../engine/touchController.js';
 import { formatStamp, isStale, rankLabels, splitQuestion } from '../renderers/format.js';
 import { TouchHud } from '../renderers/hud.js';
@@ -704,16 +704,18 @@ export async function mountMapPickGame(root, ctx, spec) {
     const r = round;
     const ranked = rankPicks({ winCondition: r.rule.winCondition, targetValue: r.rule.targetValue, picks: tracker.picks(), nodes: score(r.members, r.rule) });
     const labels = rankLabels(ranked);
+    // 포토 피니시(QA 지침 1.1 · 2.2) — 안전권은 먼저 확정하고, 꼴찌 후보만 늦게 · 끝에서 감속하며 결착한다
+    const photo = photoFinishSlots(ranked);
     /** @type {Map<number, HudResult>} */
     const bubbles = new Map();
     for (const e of ranked) {
       const l = labels.get(e.slot);
-      if (l) bubbles.set(e.slot, { ...l, value: e.node.metricValue, unit: e.node.metricUnit, isFirst: e.isFirst, isLast: e.isLast });
+      if (l) bubbles.set(e.slot, { ...l, value: e.node.metricValue, unit: e.node.metricUnit, isFirst: e.isFirst, isLast: e.isLast, photo: photo.has(e.slot) });
     }
     revealed = { ranked, rule: r.rule, bubbles };
     trackLevelEnd(r, ranked);
     setPhase('reveal');
-    setHint('');
+    setHint('📸 꼴찌 가리는 중…');
     rerollBtn.hidden = true; // 질문은 그대로 둔다 — 무엇으로 가렸는지 보이게
     renderer.reveal(ranked);
     drawResultHud();

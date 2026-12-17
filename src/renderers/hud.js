@@ -10,13 +10,16 @@ import { formatMetric } from './format.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const BUBBLE_MARGIN_PX = 8;
 const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
-const COUNT_UP_MS = 1300; // 결과 값이 0부터 올라가는 시간(LED 카운트업, 명세 §5.6)
+const COUNT_UP_MS = 1000; // 안전권 값이 0부터 올라가는 시간(LED 카운트업, 명세 §5.6) — 끝나면 바로 순위가 찍힌다
+const PHOTO_COUNT_MS = 2300; // 꼴찌 후보(포토 피니시)는 더 길게, 끝에서 크게 감속한다(QA 지침 1.1 · 2.2)
 /** 게이지가 처음부터인 이유를 그 자리에 남기는 시간(QA 지침 1.2 · 2.2) */
 const FLASH_MS = Object.freeze({ leave: 1000, join: 800, switch: 700, full: 1400 });
 const FLASH_MARK = Object.freeze({ leave: '✕', join: '⚡', switch: '↔', full: '✋' });
 
 /** @param {number} t */
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+/** @param {number} t */
+const easeOutQuint = (t) => 1 - (1 - t) ** 5;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -29,6 +32,7 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
  * @property {string} unit         "명" · "%" · "원"
  * @property {boolean} isFirst
  * @property {boolean} isLast
+ * @property {boolean} [photo]    꼴찌 후보 — 값이 늦게, 끝에서 감속하며 올라가고 순위도 마지막에 찍힌다(포토 피니시)
  */
 
 /**
@@ -54,7 +58,7 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
  * @property {string} content      지금 말풍선 내용 — 바뀔 때만 다시 그리고 크기를 잰다
  * @property {number} bw
  * @property {number} bh
- * @property {{ el: HTMLElement, to: number, unit: string } | null} led  결과 값(카운트업)
+ * @property {{ el: HTMLElement, to: number, unit: string, photo: boolean } | null} led  결과 값(카운트업)
  */
 
 /**
@@ -109,8 +113,8 @@ export class TouchHud {
     layer.append(this.lines);
     /** @type {Map<string, HudItem>} */
     this.items = new Map();
-    /** 결과 값 카운트업 진행률 0~1 */
-    this.count = 0;
+    /** 결과 값 카운트업이 시작된 뒤 지난 시간(ms) — 다 올라갔으면 Infinity */
+    this.elapsed = 0;
     this.countRaf = 0;
     /** 카운트업이 끝나기를 기다리는 쪽 — clear()로 멈춰도 풀어 준다 @type {(() => void) | null} */
     this.countDone = null;
@@ -265,32 +269,43 @@ export class TouchHud {
     it.bubble.classList.add('is-result');
     it.bubble.classList.toggle('is-first', r.isFirst);
     it.bubble.classList.toggle('is-last', r.isLast);
-    it.led = { el: led, to: r.value, unit: r.unit };
-  }
-
-  /** @param {HudItem} it */
-  paintLed(it) {
-    if (it.led) it.led.el.textContent = formatMetric(it.led.to * easeOutCubic(this.count), it.led.unit);
+    it.led = { el: led, to: r.value, unit: r.unit, photo: r.photo === true };
   }
 
   /**
-   * 결과 값을 0부터 올린다(LED 카운트업, 명세 §5.6).
+   * 값 칠하기 — 안전권은 COUNT_UP_MS 동안, 꼴찌 후보는 PHOTO_COUNT_MS 동안 끝에서 크게 감속하며 올라간다.
+   * 다 올라간 말풍선에는 순위를 찍는다(is-ranked) — 안전권이 먼저 확정되고 꼴찌 후보만 남는다(포토 피니시).
+   * @param {HudItem} it
+   */
+  paintLed(it) {
+    if (!it.led) return;
+    const photo = it.led.photo;
+    const t = Math.min(1, this.elapsed / (photo ? PHOTO_COUNT_MS : COUNT_UP_MS));
+    it.led.el.textContent = formatMetric(it.led.to * (photo ? easeOutQuint(t) : easeOutCubic(t)), it.led.unit);
+    it.bubble.classList.toggle('is-ranked', t >= 1);
+    it.bubble.classList.toggle('is-photo', photo && t < 1 && this.elapsed > 0);
+  }
+
+  /**
+   * 결과 값을 0부터 올린다(LED 카운트업, 명세 §5.6). 안전권이 먼저 끝나 순위가 찍히고, 꼴찌 후보는 늦게 결착한다.
    * @returns {Promise<void>} 다 올라가면 — clear()로 멈춰도 끝난다
    */
   countUp() {
     this.stopCount();
-    const ms = reducedMotion() ? 0 : COUNT_UP_MS;
+    const reduced = reducedMotion();
+    const total = [...this.items.values()].some((it) => it.led?.photo) ? PHOTO_COUNT_MS : COUNT_UP_MS;
     return new Promise((resolve) => {
       this.countDone = resolve;
       const t0 = performance.now();
       /** @param {number} now */
       const step = (now) => {
-        this.count = ms ? Math.min(1, (now - t0) / ms) : 1;
+        this.elapsed = reduced ? Infinity : now - t0;
         for (const it of this.items.values()) this.paintLed(it);
-        if (this.count < 1) {
+        if (this.elapsed < total) {
           this.countRaf = requestAnimationFrame(step);
           return;
         }
+        this.elapsed = Infinity;
         this.stopCount();
       };
       this.countRaf = requestAnimationFrame(step);
@@ -338,7 +353,7 @@ export class TouchHud {
 
   clear() {
     this.stopCount();
-    this.count = 0;
+    this.elapsed = 0;
     for (const [key, it] of this.items) this.drop(key, it);
     for (const el of this.flashes) el.remove();
     this.flashes.clear();

@@ -1539,9 +1539,25 @@ body.play {
   font-weight: 800;
 }
 
-.hud-layer.show-ranks .bubble-rank {
+.hud-layer.show-ranks .bubble-rank,
+.bubble.is-ranked .bubble-rank {
   opacity: 1;
   transform: none;
+}
+
+/* 포토 피니시(QA 지침 1.1 · 2.2) — 안전권은 먼저 순위가 찍히고, 꼴찌 후보 말풍선만 앰버로 깜빡이며 늦게 결착한다 */
+.bubble.is-photo {
+  animation: photo-pulse 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes photo-pulse {
+  from {
+    box-shadow: 0 0 0 0 transparent, 0 6px 18px rgba(0, 0, 0, 0.55);
+  }
+
+  to {
+    box-shadow: 0 0 0 3px var(--amber), 0 0 18px var(--amber-glow-strong);
+  }
 }
 
 .bubble.is-first .bubble-rank,
