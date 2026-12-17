@@ -7,6 +7,9 @@ export const RULES = Object.freeze({
   MIN_PLAYERS: 2,
   MAX_PLAYERS: 8,
   LOCK_HOLD_MS: 2500,
+  /** 락온 에스컬레이션 — 버틴 지 이만큼 지나면 화면 · 진동이 한 단계씩 고조된다(QA 지침 2.2, 해석 결정 #28) */
+  LOCK_TENSE_MS: 1500,
+  LOCK_FINAL_MS: 2400,
   BUBBLE_OFFSET_PX: 60,
   SECTOR_MIN_PLACES: 8,
   SECTOR_MAX_PLACES: 20,

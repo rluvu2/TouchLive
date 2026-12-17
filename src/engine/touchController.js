@@ -214,6 +214,20 @@ export function createSelectionTracker(opts = {}) {
 
 /** @typedef {ReturnType<typeof createSelectionTracker>} SelectionTracker */
 
+/**
+ * 락온 에스컬레이션 단계 — 0 평소, 1 긴장(LOCK_TENSE_MS 이상 버팀), 2 막판(LOCK_FINAL_MS 이상). 락온했거나 게이지가 멈춰 있으면 0.
+ * @param {number} progress 락온 진행률 0~1 @param {boolean} locked
+ * @param {{ lockMs?: number, tenseMs?: number, finalMs?: number }} [o]
+ * @returns {0 | 1 | 2}
+ */
+export function lockTension(progress, locked, o = {}) {
+  if (locked || !(progress > 0)) return 0;
+  const held = progress * (o.lockMs ?? RULES.LOCK_HOLD_MS);
+  if (held >= (o.finalMs ?? RULES.LOCK_FINAL_MS)) return 2;
+  if (held >= (o.tenseMs ?? RULES.LOCK_TENSE_MS)) return 1;
+  return 0;
+}
+
 const DRAG_SLOP_PX = 10;
 /** 이 요소들 위의 터치는 건드리지 않는다 — 막으면 모바일에서 click이 생기지 않는다(CLAUDE.md 7장). */
 const UI_SELECTOR = 'button, a, input, select, textarea, label, [data-ui]';

@@ -13,7 +13,7 @@ import { HUB_URL } from '../config.js';
 import { DATA_STALE_MS, RULES } from '../engine/rules.js';
 import { activeNodes, buildRound, drawSector, sectorMembers, zoneName as defaultZoneName } from '../engine/rouletteEngine.js';
 import { rankPicks } from '../engine/scoringEngine.js';
-import { attachPointerInput, createSelectionTracker } from '../engine/touchController.js';
+import { attachPointerInput, createSelectionTracker, lockTension } from '../engine/touchController.js';
 import { formatStamp, isStale, rankLabels } from '../renderers/format.js';
 import { TouchHud } from '../renderers/hud.js';
 import { LandscapeStage } from '../renderers/landscapeStage.js';
@@ -68,6 +68,7 @@ const ROULETTE_HOLD_MS = 450; // 릴이 멈춘 뒤 결과를 보여 주는 시�
 const LOCK_FLASH_MS = 800;
 const RESET_NOTICE_PROGRESS = 0.2; // 이만큼 찬 게이지를 끊은 합류 · 장소 변경만 알린다(0.5초 — 처음 손가락을 올리는 동안은 조용히)
 const RESET_NOTICE_MS = 1600; // 안내 줄에 이유를 보이는 시간
+const TENSION_BUZZ_MS = Object.freeze({ tense: 18, final: 32 }); // 락온 에스컬레이션 진동 — 락온 진동([70, 40, 140])보다 짧게
 const SNAP_HYSTERESIS_PX = 16;
 const PIN_HIT_PX = 30;
 const DECOYS = 10;
@@ -295,6 +296,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   let lastProgress = 0;
   /** 게이지가 처음부터인 이유 — 안내 줄에 잠깐 보인다(QA 지침 1.2 · 2.2) */
   let notice = { text: '', until: 0 };
+  /** 락온 에스컬레이션 단계(0 · 1 · 2) — 오를 때마다 한 번 진동한다 @type {0 | 1 | 2} */
+  let tension = 0;
 
   /** @param {Phase} p */
   function setPhase(p) {
@@ -499,6 +502,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     lockResets = 0;
     lastProgress = 0;
     notice = { text: '', until: 0 };
+    setTension(0);
     track('level_start', { level_name: sector.sectorName, round_index: roundIndex, round_reason: roundReason, ...ruleParams(rule), place_count: members.length });
     // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
     for (const t of input.activeTouches()) {
@@ -520,6 +524,7 @@ export async function mountMapPickGame(root, ctx, spec) {
       if (phase !== 'pick') return;
       const t = tracker.tick();
       showChanges(tracker.takeEvents());
+      setTension(lockTension(t.progress, t.locked));
       if (t.progress < lastProgress) lockResets++; // 게이지가 0이 아닌 값에서 떨어졌다(손가락을 떼거나 더하거나 장소를 바꿈)
       lastProgress = t.progress;
       drawHud(t.progress, t.locked);
@@ -580,6 +585,34 @@ export async function mountMapPickGame(root, ctx, spec) {
     if (text) notice = { text, until: performance.now() + RESET_NOTICE_MS };
   }
 
+  /**
+   * 락온 에스컬레이션(QA 지침 2.2) — 버틴 지 1.5초면 긴장, 2.4초면 막판. 단계가 오를 때마다 짧게 진동하고(되는 기기만),
+   * 조준선 · 화면 가장자리 · 안내 줄이 함께 고조된다. 게이지가 끊기면 평소로 돌아간다.
+   * @param {0 | 1 | 2} level
+   */
+  function setTension(level) {
+    if (level === tension) return;
+    if (level > tension) buzz(level === 2 ? TENSION_BUZZ_MS.final : TENSION_BUZZ_MS.tense);
+    tension = level;
+    hud.setTension(level);
+    hint.classList.toggle('is-tense', level >= 1);
+  }
+
+  /**
+   * 진동은 보너스다 — 시각 피드백이 기본(CLAUDE.md 7장). iOS Safari에는 vibrate가 없고,
+   * 크롬은 페이지에서 한 번이라도 탭(손을 뗌)한 뒤에만 허용한다(손가락을 올린 채 맞는 첫 판은 진동 없음).
+   * @param {number | number[]} pattern
+   */
+  function buzz(pattern) {
+    const activation = /** @type {{ hasBeenActive?: boolean } | undefined} */ (/** @type {any} */ (navigator).userActivation);
+    if (typeof navigator.vibrate !== 'function' || !(activation?.hasBeenActive ?? true)) return;
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // 무시
+    }
+  }
+
   /** @param {number} progress @param {boolean} locked */
   function drawHud(progress, locked) {
     const players = tracker.players();
@@ -607,17 +640,9 @@ export async function mountMapPickGame(root, ctx, spec) {
     stopLoop();
     lockedAt = performance.now();
     setPhase('locked');
+    setTension(0);
     drawHud(1, true);
-    // 진동은 보너스다 — 시각 피드백이 기본(CLAUDE.md 7장). iOS Safari에는 vibrate가 없고,
-    // 크롬은 페이지에서 한 번이라도 탭(손을 뗌)한 뒤에만 허용한다(손가락을 올린 채 맞는 첫 락온은 진동 없음).
-    const activation = /** @type {{ hasBeenActive?: boolean } | undefined} */ (/** @type {any} */ (navigator).userActivation);
-    if (typeof navigator.vibrate === 'function' && (activation?.hasBeenActive ?? true)) {
-      try {
-        navigator.vibrate([70, 40, 140]);
-      } catch {
-        // 무시
-      }
-    }
+    buzz([70, 40, 140]);
     lockFlash.hidden = false;
     await sleep(LOCK_FLASH_MS);
     if (my !== gen) return;

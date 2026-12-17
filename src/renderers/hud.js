@@ -306,6 +306,15 @@ export class TouchHud {
     done?.();
   }
 
+  /**
+   * 락온 에스컬레이션(QA 지침 2.2) — 1 긴장: 조준선이 빨라지고 화면 가장자리가 앰버로 숨 쉰다, 2 막판: 더 밝게 조인다.
+   * 단계는 게임이 정한다(touchController lockTension). @param {0 | 1 | 2} level
+   */
+  setTension(level) {
+    this.layer.classList.toggle('is-tense', level >= 1);
+    this.layer.classList.toggle('is-final', level >= 2);
+  }
+
   /** 순위를 찍는다(카운트업이 끝난 뒤) — 꼴찌 말풍선은 빨갛게 흔들린다. */
   showRanks() {
     this.layer.classList.add('show-ranks');
@@ -325,6 +334,6 @@ export class TouchHud {
     for (const [key, it] of this.items) this.drop(key, it);
     for (const el of this.flashes) el.remove();
     this.flashes.clear();
-    this.layer.classList.remove('is-result', 'show-ranks');
+    this.layer.classList.remove('is-result', 'show-ranks', 'is-tense', 'is-final');
   }
 }

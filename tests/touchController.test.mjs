@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSelectionTracker } from '../src/engine/touchController.js';
+import { createSelectionTracker, lockTension } from '../src/engine/touchController.js';
 
 const targets = [
   { id: 'A', x: 0, y: 0 },
@@ -197,4 +197,16 @@ test('락온 뒤와 reset 뒤에는 알릴 것이 없다', () => {
   tracker.down('t:1', 0, 0);
   tracker.reset();
   assert.deepEqual(tracker.takeEvents(), []);
+});
+
+test('락온 에스컬레이션: 1.5초 긴장 · 2.4초 막판, 락온했거나 게이지가 멈춰 있으면 평소(QA 지침 2.2)', () => {
+  const at = (ms) => ms / 2500;
+  assert.equal(lockTension(0, false), 0);
+  assert.equal(lockTension(at(1499), false), 0);
+  assert.equal(lockTension(at(1500), false), 1);
+  assert.equal(lockTension(at(2399), false), 1);
+  assert.equal(lockTension(at(2400), false), 2);
+  assert.equal(lockTension(1, true), 0, '락온하면 락온 연출이 맡는다');
+  assert.equal(lockTension(Number.NaN, false), 0);
+  assert.equal(lockTension(0.5, false, { lockMs: 1000, tenseMs: 400, finalMs: 900 }), 1);
 });
