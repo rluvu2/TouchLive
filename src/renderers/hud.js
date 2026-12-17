@@ -11,7 +11,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const BUBBLE_MARGIN_PX = 8;
 const CROWDED_PLAYERS = 5; // 이 이상이면 조준선을 작게 그린다
 const COUNT_UP_MS = 1000; // 안전권 값이 0부터 올라가는 시간(LED 카운트업, 명세 §5.6) — 끝나면 바로 순위가 찍힌다
-const PHOTO_COUNT_MS = 2300; // 꼴찌 후보(포토 피니시)는 더 길게, 끝에서 크게 감속한다(QA 지침 1.1 · 2.2)
+const PHOTO_COUNT_MS = 1600; // 꼴찌 후보(포토 피니시)는 안전권이 멈춘 뒤 0.6초 더, 끝에서 크게 감속한다(QA 지침 1.1 · 2.2)
 /** 게이지가 처음부터인 이유를 그 자리에 남기는 시간(QA 지침 1.2 · 2.2) */
 const FLASH_MS = Object.freeze({ leave: 1000, join: 800, switch: 700, full: 1400 });
 const FLASH_MARK = Object.freeze({ leave: '✕', join: '⚡', switch: '↔', full: '✋' });
