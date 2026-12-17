@@ -1486,6 +1486,20 @@ body.play {
   cursor: pointer;
 }
 
+/* 오클릭 방어(QA 지침 2.3): 손가락이 판에 닿아 있는 동안 상단 버튼은 잠근다 — 흐리게 보이고 눌리지 않는다.
+   잠긴 버튼 위에 올린 손가락은 상단 바 바탕처럼 판의 일부로 잡힌다(mapPickGame.js syncHolding). */
+.hud-top .icon-btn,
+.hud-top .reroll-btn {
+  transition: opacity 0.15s, filter 0.15s;
+}
+
+.game.is-holding .hud-top .icon-btn,
+.game.is-holding .hud-top .reroll-btn {
+  pointer-events: none;
+  opacity: 0.35;
+  filter: saturate(0.3);
+}
+
 /* ── 하단 HUD: [텔레메트리] [안내] ── */
 .hud-bottom {
   position: absolute;

@@ -81,7 +81,7 @@ const TEMPLATE = `
 <div class="game" data-phase="loading">
   <div class="map-stage"></div>
   <div class="hud-layer" aria-hidden="true"></div>
-  <header class="hud-top" data-ui>
+  <header class="hud-top">
     <a class="icon-btn hud-home" href="${HUB_URL}" aria-label="메인 허브로">🏠</a>
     <section class="question-banner">
       <p class="question-text"></p>
@@ -303,9 +303,25 @@ export async function mountMapPickGame(root, ctx, spec) {
   /** 이번 판의 완전한 GameCartridge(해석 결정 #2) — 노드 값은 이번 룰로 판정할 값이다. @param {MapSector} sector @param {RoundRule} rule */
   const roundCartridge = (sector, rule) => buildRound({ ...data, id: spec.id, title: spec.title, nodes: score(nodes, rule) }, sector, rule, spec.question);
 
+  /**
+   * 오클릭 방어(QA 지침 2.3) — 손가락이 판에 닿아 있는 동안은 상단 버튼(🏠 · 🔄 · ⛶)을 잠근다.
+   * 여럿이 동시에 손을 뻗다 버튼을 스쳐도 허브로 나가거나 다시 뽑히지 않게. 잠긴 버튼은 CSS로 눌리지 않게(pointer-events)
+   * 하므로, 그 위에 올린 손가락은 상단 바 바탕처럼 판의 일부로 잡힌다. PC 디버그 핀은 손가락이 아니라서 잠그지 않는다.
+   */
+  const syncHolding = () => game.classList.toggle('is-holding', input.activeTouches().length > 0);
+  /** 잠긴 동안 눌린 상단 버튼은 무시한다 @param {Event} e @returns {boolean} 막았으면 true */
+  const blockWhileHolding = (e) => {
+    if (!game.classList.contains('is-holding')) return false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return true;
+  };
+
   // ── 입력(Chwazi식: 손가락이 화면에 닿아 있는 동안만 플레이어) ──
+  // 상단 바 바탕도 판이다 — 버튼(button · a)만 UI라 건드리지 않는다("화면 어디를 눌러도 가장 가까운 빈 장소로", 명세 §5.4).
   const input = attachPointerInput(game, {
     down(key, cx, cy, pinned) {
+      syncHolding();
       if (phase !== 'pick') return;
       const m = toMap(cx, cy);
       tracker.down(key, m.x, m.y, { pinned });
@@ -318,6 +334,7 @@ export async function mountMapPickGame(root, ctx, spec) {
       else tracker.move(key, m.x, m.y);
     },
     up(key) {
+      syncHolding();
       if (phase === 'pick') tracker.up(key);
     },
     hitPin(cx, cy) {
@@ -338,8 +355,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   };
 
   // ── 버튼 ──
-  rerollBtn.addEventListener('click', () => {
-    if (phase !== 'pick' || rerollsLeft <= 0) return;
+  rerollBtn.addEventListener('click', (e) => {
+    if (blockWhileHolding(e) || phase !== 'pick' || rerollsLeft <= 0) return;
     if (round) track('round_reroll', { round_index: roundIndex, ...ruleParams(round.rule), target_value: undefined }); // 버리는 룰
     session.rerolls++;
     void startRound({ reason: 'reroll', rerolls: rerollsLeft - 1 });
@@ -356,7 +373,8 @@ export async function mountMapPickGame(root, ctx, spec) {
     }
   });
 
-  // 허브로 가는 링크 — 상단 🏠, 순위표의 [🏠 메인 허브]
+  // 허브로 가는 링크 — 상단 🏠, 순위표의 [🏠 메인 허브]. 상단 🏠은 손가락이 판에 있는 동안 잠긴다(먼저 건 리스너가 막는다).
+  $('.hud-home').addEventListener('click', blockWhileHolding);
   $('.hud-home').addEventListener('click', () => track('nav_home', { ui_source: 'hud', game_phase: phase }), { passive: true });
   $('.result-host').addEventListener(
     'click',
@@ -379,7 +397,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   // 전체 화면(안드로이드 등 지원하는 브라우저만) — 주소창을 없애 지도를 넓게 쓴다. 가능하면 가로로 고정한다.
   if (document.fullscreenEnabled) {
     fullscreenBtn.hidden = false;
-    fullscreenBtn.addEventListener('click', async () => {
+    fullscreenBtn.addEventListener('click', async (e) => {
+      if (blockWhileHolding(e)) return;
       const turningOn = !document.fullscreenElement;
       try {
         if (!turningOn) {

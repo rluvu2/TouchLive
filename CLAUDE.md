@@ -62,7 +62,9 @@
 
 - [ ] **1.9 네 번째 종목 — 서울 따릉이 남은 자전거 내기(`bike-stock`)** — 읽을 곳: 이 파일 해석 결정 #27 / 사용자 요청(2026-12-10): "지금 가지고 있는 API키를 통해서 할 수 있는 게임 하나 만들어봐"
   `bike-stock/index.html`, `src/cartridges/bike-stock/bikeStockGame.js`, `scripts/fetch_bike_data.mjs`(→ `public/data/bike_live.json` · `bike_meta.json`), 배포 워크플로의 따릉이 단계, `pull_site_data.mjs`, 허브 카드(COMING SOON '따릉이 눈치게임' → PLAY NOW CH.04), `rules.js`의 `BIKE_TARGET_STEP`.
-  상태: 구현, 단위 테스트 7개 추가(94개), 실데이터 수집(받은 2,746곳 중 서울 안 2,718곳 · 3건 · 0.7초), 헤드리스 점검(CDP · 844×390 '가장 적은 곳' · 390×844 '가장 많은 곳', Shift+클릭 핀 3개 — 판정 · 결과 말풍선 · 하단 버튼 맞음, JS 오류 0) 완료(2026-12-10). 남음: 커밋 · 배포(사용자 확인), 배포 주소 확인, 실기기 확인.
+  상태: 구현, 단위 테스트 7개 추가(94개), 실데이터 수집(받은 2,746곳 중 서울 안 2,718곳 · 3건 · 0.7초), 헤드리스 점검(CDP · 844×390 '가장 적은 곳' · 390×844 '가장 많은 곳', Shift+클릭 핀 3개 — 판정 · 결과 말풍선 · 하단 버튼 맞음, JS 오류 0) 완료(2026-12-10). 커밋 · 배포 완료(26130a2). 남음: 실기기 확인.
+- [ ] **1.10 QA 지침 반영** — 읽을 곳: 해석 결정 #28 / 사용자 요청(2026-12-18): QA 지침(흥미 · 직관성 · 심리전 · 신뢰성)을 반영하고, 항목마다 따로 커밋 · 푸시
+  상태: 오클릭 방어. 남음: 지침의 나머지 항목, 실기기 플레이테스트(지침 3장 4단계 · 4장 미결 관찰표).
 
 작업 방식:
 
@@ -205,6 +207,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
 - 플레이 화면(`html`, `body` 포함)과 플레이 영역 CSS: `touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;`
 - `touchstart` · `touchmove`는 `{ passive: false }`로 등록하고 `e.preventDefault()`를 호출한다. `contextmenu`(안드로이드 롱프레스 메뉴)와 iOS `gesturestart`(핀치 줌)도 막는다. 2.5초 홀드와 정면으로 부딪히는 기본 동작들이다.
 - **단, 버튼·토글은 막지 않는다.** `touchstart`에서 `preventDefault`하면 모바일에서 click이 생기지 않아 버튼이 눌리지 않는다. 터치 처리는 지도 영역에서만 하고 버튼 위 이벤트(`e.target.closest('button, a')`)는 건드리지 않는다.
+- **오클릭 방어**(해석 결정 #28): 손가락이 판에 닿아 있는 동안(`input.activeTouches()`가 있으면) `.game.is-holding`으로 상단 버튼(🏠 · 🔄 · ⛶)을 잠근다 — 흐리게 + `pointer-events: none`, click 리스너도 막는다. 상단 바 바탕(질문 글자 포함)과 잠긴 버튼 위에 올린 손가락은 판의 일부로 잡힌다(상단 바에는 `data-ui`가 없다). PC 디버그 핀은 손가락이 아니라 잠그지 않는다. 헤드리스 크롬은 다른 손가락이 닿아 있으면 버튼 탭을 click으로 만들지 않았다(2026-12-18) — 실기기(특히 iOS Safari)에서 확인한다.
+- CDP로 터치를 흉내 낼 때(헤드리스 점검): `Input.dispatchTouchEvent`의 `touchStart` · `touchMove`에는 닿아 있는 손가락 전부를, `touchEnd` · `touchCancel`에는 **떼는 손가락만** 넣는다. 남은 손가락만 넣은 `touchMove`로는 손가락이 떨어지지 않는다(2026-12-18 확인).
 - iOS Safari는 `user-scalable=no`를 무시한다. 줌 차단은 위 CSS와 이벤트 처리로 한다.
 - 손가락은 `Touch.identifier`로 추적한다. `TouchList`의 순서·인덱스는 바뀐다. 증감은 `changedTouches`로 처리한다.
 - `touchcancel`(OS가 터치를 가로챔)은 `touchend`처럼 처리하고 락온을 리셋한다.
@@ -446,6 +450,8 @@ tests/*.test.mjs · tests/fixtures/       단위 테스트 · 실제 API 응답(
     - 구역 이름은 중심 대여소 이름("가좌삼거리 일대") — 대여소가 빽빽해 구역이 몇백 m라 가장 가까운 주요 장소 이름보다 정확하다. 마커 이름은 앞 번호("102.")와 괄호 설명을 뗀 두 줄까지(한 줄 한글 7자, 넘으면 줄임표 — `bikeLabel`).
     - 수집(`fetch_bike_data.mjs`): `http://openapi.seoul.go.kr:8088/{KEY}/json/bikeList/{시작}/{끝}/` 1,000곳씩 3건, 서울 경계 30 m 안만 남긴다. 응답에 기준 시각이 없어 `updatedAt`은 받은 시각(KST, 분 단위)이다. 2,000곳 미만 · 검증 실패면 기존 JSON을 덮지 않는다.
     - 배포 워크플로는 실행마다 받는다(`continue-on-error` — 실패해도 `pull_site_data.mjs`가 받은 직전 데이터로 배포). 하루 약 860건이고 일반 키 서비스에는 하루 한도가 없다(9장). 따릉이 데이터가 실행마다 바뀌므로 new-slot 실행도 사실상 늘 배포된다(전에도 5분 구간마다 배포했다).
+28. **QA 지침 반영** (2026-12-18 사용자 요청: QA_GUIDELINE — 흥미 · 직관성 · 심리전 · 신뢰성 4대 축과 스튜디오 렌즈 체크리스트를 "고려해서, 수정해서 푸시해줘", 항목 하나를 끝낼 때마다 따로 커밋 · 푸시) — 실기기 플레이테스트(지침의 4단계 프로토콜)와 미결 #4~#8은 사람이 하는 일이라 코드로 정하지 않았다. 항목마다 한 줄씩 적는다.
+    - 오클릭 방어(지침 2.3): 손가락이 판에 닿아 있는 동안 상단 🏠 · 🔄 · ⛶을 잠그고, 상단 바 바탕도 판으로 쓴다(7장). 손가락 3개를 올린 채 🏠 · 🔄을 탭하거나 click()해도 그대로이고, 손을 다 떼면 다시 눌린다(헤드리스 — 네 게임 · 세 화면 크기).
 
 ## 12. 미결 사항 (사용자에게 확인하고, 정해지면 11장으로 옮긴다)
 
