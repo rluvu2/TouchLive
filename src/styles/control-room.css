@@ -26,6 +26,7 @@
   --led: #FDE68A;
   --amber-glow: rgba(245, 158, 11, 0.3); /* 락온 막바지 — 화면 가장자리가 앰버로 숨 쉰다 */
   --amber-glow-strong: rgba(245, 158, 11, 0.55);
+  --scan-line: rgba(240, 246, 255, 0.95); /* 무한 리셋 완화 — 가장자리를 도는 스캔 라인 */
 
   /* 플레이어 8색 — 시안 · 마젠타 · 라임 · 오렌지 · 바이올렛 · 골드 · 코랄 · 아쿠아
      라임↔LIVE 그린, 골드·오렌지↔앰버, 코랄↔꼴찌 레드, 시안↔아쿠아가 헷갈리지 않게 명도·색상을 벌렸다. */
@@ -1428,6 +1429,30 @@ body.play {
 
   to {
     opacity: 1;
+  }
+}
+
+/* 무한 리셋 완화(QA 지침 1.3) — 게이지가 3번 넘게 끊기면 양옆 가장자리에 스캔 라인이 돈다(다 같이 멈추자는 신호).
+   위아래는 HUD 바에 가려서 양옆만 쓴다 */
+.hud-layer.is-coach::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent, var(--scan-line) 45% 55%, transparent) 0 0 / 5px 34% no-repeat,
+    linear-gradient(180deg, transparent, var(--scan-line) 45% 55%, transparent) 100% 0 / 5px 34% no-repeat;
+  box-shadow: inset 6px 0 14px -10px var(--scan-line), inset -6px 0 14px -10px var(--scan-line);
+  animation: edge-scan 1.6s linear infinite;
+}
+
+@keyframes edge-scan {
+  from {
+    background-position: 0 -55%, 100% 155%;
+  }
+
+  to {
+    background-position: 0 155%, 100% -55%;
   }
 }
 

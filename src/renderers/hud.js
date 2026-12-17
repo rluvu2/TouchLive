@@ -315,6 +315,14 @@ export class TouchHud {
     this.layer.classList.toggle('is-final', level >= 2);
   }
 
+  /**
+   * 무한 리셋 완화(QA 지침 1.3) — 게이지가 자꾸 끊기면 양옆 가장자리에 스캔 라인이 돈다. 켜고 끄는 때는 게임이 정한다.
+   * @param {boolean} on
+   */
+  setCoach(on) {
+    this.layer.classList.toggle('is-coach', on);
+  }
+
   /** 순위를 찍는다(카운트업이 끝난 뒤) — 꼴찌 말풍선은 빨갛게 흔들린다. */
   showRanks() {
     this.layer.classList.add('show-ranks');
@@ -334,6 +342,6 @@ export class TouchHud {
     for (const [key, it] of this.items) this.drop(key, it);
     for (const el of this.flashes) el.remove();
     this.flashes.clear();
-    this.layer.classList.remove('is-result', 'show-ranks', 'is-tense', 'is-final');
+    this.layer.classList.remove('is-result', 'show-ranks', 'is-tense', 'is-final', 'is-coach');
   }
 }

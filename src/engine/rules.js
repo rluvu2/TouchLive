@@ -10,6 +10,8 @@ export const RULES = Object.freeze({
   /** 락온 에스컬레이션 — 버틴 지 이만큼 지나면 화면 · 진동이 한 단계씩 고조된다(QA 지침 2.2, 해석 결정 #28) */
   LOCK_TENSE_MS: 1500,
   LOCK_FINAL_MS: 2400,
+  /** 무한 리셋 완화 — 돌던 게이지가 한 판에 이만큼 끊기면 "다 같이 꾹 멈춰요" 코칭과 가장자리 스캔 라인(QA 지침 1.3) */
+  COACH_AFTER_RESETS: 3,
   BUBBLE_OFFSET_PX: 60,
   SECTOR_MIN_PLACES: 8,
   SECTOR_MAX_PLACES: 20,

@@ -298,6 +298,8 @@ export async function mountMapPickGame(root, ctx, spec) {
   let notice = { text: '', until: 0 };
   /** 락온 에스컬레이션 단계(0 · 1 · 2) — 오를 때마다 한 번 진동한다 @type {0 | 1 | 2} */
   let tension = 0;
+  /** 이번 판에 돌던 게이지가 끊긴 횟수 — RULES.COACH_AFTER_RESETS부터 코칭(QA 지침 1.3) */
+  let cutStreak = 0;
 
   /** @param {Phase} p */
   function setPhase(p) {
@@ -503,6 +505,8 @@ export async function mountMapPickGame(root, ctx, spec) {
     lastProgress = 0;
     notice = { text: '', until: 0 };
     setTension(0);
+    cutStreak = 0;
+    hud.setCoach(false);
     track('level_start', { level_name: sector.sectorName, round_index: roundIndex, round_reason: roundReason, ...ruleParams(rule), place_count: members.length });
     // 줌 도중에 미리 올려 둔 손가락도 바로 플레이어로 등록한다.
     for (const t of input.activeTouches()) {
@@ -583,6 +587,8 @@ export async function mountMapPickGame(root, ctx, spec) {
     else if (cut.has('switch')) text = `↔ ${who(cut.get('switch') ?? [])} 장소 변경 · 게이지 처음부터`;
     else if (full) text = `✋ ${RULES.MAX_PLAYERS}명까지예요 · 더 올린 손가락은 빠져요`;
     if (text) notice = { text, until: performance.now() + RESET_NOTICE_MS };
+    // 무한 리셋 완화(QA 지침 1.3) — 자꾸 끊기면 탓하지 않고 다 같이 멈추자고 코칭한다(가장자리 스캔 라인 + 안내 줄)
+    if (cut.size && ++cutStreak === RULES.COACH_AFTER_RESETS) hud.setCoach(true);
   }
 
   /**
@@ -613,6 +619,9 @@ export async function mountMapPickGame(root, ctx, spec) {
     }
   }
 
+  /** 게이지가 자꾸 끊긴 판인가 — 락온할 때까지 코칭한다 */
+  const coaching = () => cutStreak >= RULES.COACH_AFTER_RESETS;
+
   /** @param {number} progress @param {boolean} locked */
   function drawHud(progress, locked) {
     const players = tracker.players();
@@ -622,8 +631,9 @@ export async function mountMapPickGame(root, ctx, spec) {
     const n = players.length;
     if (locked) setHint(`${n}명 LOCKED`);
     else if (performance.now() < notice.until) setHint(notice.text);
-    else if (n === 0) setHint('모두 각자 장소에 손가락을 올리세요 (2~8명)');
+    else if (n === 0) setHint(coaching() ? '🙌 하나 둘 셋에 다 같이 올리고 꾹 멈춰요' : '모두 각자 장소에 손가락을 올리세요 (2~8명)');
     else if (n < RULES.MIN_PLAYERS) setHint(`${n}명 인식 · 한 명 더 올려야 시작돼요`);
+    else if (coaching()) setHint(`${n}명 · 다 같이 꾹 멈춰요 · LOCKING ${Math.round(progress * 100)}%`);
     else setHint(`${n}명 인식 · 손을 떼지 마세요 · LOCKING ${Math.round(progress * 100)}%`);
   }
 
@@ -641,6 +651,7 @@ export async function mountMapPickGame(root, ctx, spec) {
     lockedAt = performance.now();
     setPhase('locked');
     setTension(0);
+    hud.setCoach(false);
     drawHud(1, true);
     buzz([70, 40, 140]);
     lockFlash.hidden = false;
